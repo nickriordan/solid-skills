@@ -24,7 +24,7 @@ Design for all three, but remember: **developers read code 10x more than they wr
 ### 1. Consistency & Uniqueness (HIGHEST PRIORITY)
 Same concept = same name everywhere. One name per concept.
 
-```typescript
+```kotlin
 // BAD: Inconsistent names for same concept
 getUserById(id)
 fetchCustomerById(id)
@@ -39,74 +39,74 @@ getProduct(id)
 ### 2. Understandability
 Use domain language, not technical jargon.
 
-```typescript
+```kotlin
 // BAD: Technical
-const arr = users.filter(u => u.isActive);
+val arr = users.filter { u -> u.isActive }
 
 // GOOD: Domain language
-const activeCustomers = users.filter(user => user.isActive);
+val activeCustomers = users.filter { user -> user.isActive }
 ```
 
 ### 3. Specificity
 Avoid vague names: `data`, `info`, `manager`, `handler`, `processor`, `utils`
 
-```typescript
+```kotlin
 // BAD: Vague
-class DataManager { }
-function processInfo(data) { }
+class DataManager
+fun processInfo(data: Any)
 
 // GOOD: Specific
-class OrderRepository { }
-function validatePayment(payment) { }
+class OrderRepository
+fun validatePayment(payment: Payment)
 ```
 
 ### 4. Brevity (but not at cost of clarity)
 Short names are good only if meaning is preserved.
 
-```typescript
+```kotlin
 // BAD: Too cryptic
-const usrLst = getUsrs();
+val usrLst = getUsrs()
 
 // BAD: Unnecessarily long
-const listOfAllActiveUsersInTheSystem = getActiveUsers();
+val listOfAllActiveUsersInTheSystem = getActiveUsers()
 
 // GOOD: Brief but clear
-const activeUsers = getActiveUsers();
+val activeUsers = getActiveUsers()
 ```
 
 ### 5. Searchability
 Names should be unique enough to grep/search.
 
-```typescript
+```kotlin
 // BAD: Common word, hard to search
-const data = fetch();
+val data = fetch()
 
 // GOOD: Unique, searchable
-const orderSummary = fetchOrderSummary();
+val orderSummary = fetchOrderSummary()
 ```
 
 ### 6. Pronounceability
 You should be able to say it in conversation.
 
-```typescript
+```kotlin
 // BAD
-const genymdhms = generateYearMonthDayHourMinuteSecond();
+val genymdhms = generateYearMonthDayHourMinuteSecond()
 
 // GOOD
-const timestamp = generateTimestamp();
+val timestamp = generateTimestamp()
 ```
 
 ### 7. Austerity
 Avoid unnecessary filler words.
 
-```typescript
+```kotlin
 // BAD: Redundant
-const userData = user; // 'Data' adds nothing
-class UserClass { }    // 'Class' adds nothing
+val userData = fetchUser()   // 'Data' adds nothing
+class UserClass              // 'Class' adds nothing
 
 // GOOD
-const user = user;
-class User { }
+val user = fetchUser()
+class User
 ```
 
 ---
@@ -119,59 +119,63 @@ Functions are the building blocks of any codebase. Clean functions are **small, 
 
 The fewer parameters, the easier to read and call.
 
-```typescript
+```kotlin
 // BEST: No parameters - clear intent
-createSession();
-user.save();
+createSession()
+user.save()
 
 // GOOD: One parameter - straightforward
-isValid(email);
-file.write(data);
+isValid(email)
+file.write(data)
 
 // OKAY: Two parameters - depends on context
-login('test@test.com', 'testers');
-createProduct('Carpet', 12.99);
+login("test@test.com", "testers")
+createProduct("Carpet", 12.99)
 
 // BAD: Three+ parameters - hard to read and call
-createUser('Max', 'Max', 'test@test.com', 'testers', 31, ['Sports', 'Cooking']);
+createUser("Max", "Max", "test@test.com", "testers", 31, listOf("Sports", "Cooking"))
 ```
 
 **Reduce parameters by grouping into objects:**
 
-```typescript
+```kotlin
 // BAD: Many positional parameters
-createRectangle(10, 9, 30, 12);
+createRectangle(10, 9, 30, 12)
 
-// GOOD: Parameter object
-createRectangle({ x: 10, y: 9, width: 30, height: 12 });
+// GOOD: Named arguments (Kotlin)
+createRectangle(x = 10, y = 9, width = 30, height = 12)
+
+// ALSO GOOD: Parameter object, when the group is a real concept
+data class Dimensions(val x: Int, val y: Int, val width: Int, val height: Int)
+createRectangle(Dimensions(x = 10, y = 9, width = 30, height = 12))
 ```
 
 ### Keep Functions Small
 
 Small functions are easier to read and force you to extract well-named helper functions.
 
-```typescript
+```kotlin
 // BAD: Long function with mixed concerns
-function login(email, password) {
-  if (!email.includes('@') || password.length < 7) {
-    throw new Error('Invalid input!');
-  }
-  const existingUser = database.find('users', 'email', '==', email);
-  if (!existingUser) {
-    throw new Error('Could not find a user for the provided email.');
-  }
-  if (existingUser.password === password) {
-    // create a session
-  } else {
-    throw new Error('Invalid credentials!');
-  }
+fun login(email: String, password: String) {
+    if (!email.contains('@') || password.length < 7) {
+        throw IllegalArgumentException("Invalid input!")
+    }
+    val existingUser = database.find("users", "email", "==", email)
+    if (existingUser == null) {
+        throw IllegalArgumentException("Could not find a user for the provided email.")
+    }
+    if (existingUser.password == password) {
+        // create a session
+    } else {
+        throw IllegalArgumentException("Invalid credentials!")
+    }
 }
 
 // GOOD: Small, composed functions
-function login(email, password) {
-  validateUserInput(email, password);
-  const existingUser = findUserByEmail(email);
-  existingUser.validatePassword(password);
+fun login(email: String, password: String) {
+    validateUserInput(email, password)
+    val existingUser = findUserByEmail(email)
+    existingUser.validatePassword(password)
 }
 ```
 
@@ -181,49 +185,49 @@ Functions should do **one thing** at **one level of abstraction**.
 
 All operations in the function body should be on the **same level** of abstraction, exactly **one level below** the function name.
 
-```typescript
+```kotlin
 // BAD: Mixed levels of abstraction
-function printDocument(documentPath) {
-  const fsConfig = { mode: 'read', onError: 'retry' };
-  const document = fileSystem.readFile(documentPath, fsConfig);
-  const printer = new Printer('pdf');
-  printer.print(document);
+fun printDocument(documentPath: String) {
+    val fsConfig = mapOf("mode" to "read", "onError" to "retry")
+    val document = fileSystem.readFile(documentPath, fsConfig)
+    val printer = Printer("pdf")
+    printer.print(document)
 }
 
 // GOOD: Consistent abstraction level
-function printDocument(documentPath) {
-  const document = readFromFile(documentPath);
-  const printer = new Printer('pdf');
-  printer.print(document);
+fun printDocument(documentPath: String) {
+    val document = readFromFile(documentPath)
+    val printer = Printer("pdf")
+    printer.print(document)
 }
 ```
 
 ### Split Functions Reasonably
 
 Don't extract just for the sake of extraction. **Three warning signs** of bad splits:
-1. You're just **renaming the operation** (e.g., `buildUser()` that just calls `new User()`)
+1. You're just **renaming the operation** (e.g., `buildUser()` that just calls `User()`)
 2. You need to **scroll more** to follow a simple function
 3. You **can't find a good name** because the original name is already taken
 
-```typescript
+```kotlin
 // OVER-SPLIT: Too many trivial extractions
-function createUser(email, password) {
-  validateInput(email, password);
-  saveUser(email, password);
+fun createUser(email: String, password: String) {
+    validateInput(email, password)
+    saveUser(email, password)
 }
-function saveUser(email, password) {
-  const user = buildUser(email, password);
-  user.save();
+fun saveUser(email: String, password: String) {
+    val user = buildUser(email, password)
+    user.save()
 }
-function buildUser(email, password) {
-  return new User(email, password);  // just renaming!
+fun buildUser(email: String, password: String): User {
+    return User(email, password)  // just renaming!
 }
 
 // BETTER: Meaningful splits only
-function createUser(email, password) {
-  validateInput(email, password);
-  const user = new User(email, password);
-  user.save();
+fun createUser(email: String, password: String) {
+    validateInput(email, password)
+    val user = User(email, password)
+    user.save()
 }
 ```
 
@@ -235,19 +239,19 @@ function createUser(email, password) {
 
 A side effect is unexpected when the function name doesn't imply it.
 
-```typescript
+```kotlin
 // BAD: Unexpected side effect - name says "validate", but creates a session
-function validateUserInput(email, password) {
-  if (!isEmail(email) || passwordIsInvalid(password)) {
-    throw new Error('Invalid input!');
-  }
-  createSession();  // unexpected!
+fun validateUserInput(email: String, password: String) {
+    if (!isEmail(email) || passwordIsInvalid(password)) {
+        throw IllegalArgumentException("Invalid input!")
+    }
+    createSession()  // unexpected!
 }
 
 // GOOD: Move side effect out, or rename to imply it
-function validateAndInitSession(email, password) {
-  validateUserInput(email, password);
-  createSession();
+fun validateAndInitSession(email: String, password: String) {
+    validateUserInput(email, password)
+    createSession()
 }
 ```
 
@@ -255,30 +259,30 @@ function validateAndInitSession(email, password) {
 
 ## Control Structures
 
-Control structures (`if`, `for`, `while`, `switch`) can lead to suboptimal code. Three areas to focus on:
+Control structures (`if`, `when`, `for`, `while`) can lead to suboptimal code. Three areas to focus on:
 
 ### Prefer Positive Checks
 
 Use positive wording in conditions when possible.
 
-```typescript
+```kotlin
 // GOOD: Positive check - zero thinking required
-if (isEmpty(blogContent)) {
-  // throw error
+if (blogContent.isEmpty()) {
+    // throw error
 }
 
 // LESS CLEAR: Negated positive - extra interpretation
 if (!hasContent(blogContent)) {
-  // throw error
+    // throw error
 }
 ```
 
 Exception: sometimes a negative check is cleaner when there are multiple valid states.
 
-```typescript
+```kotlin
 // GOOD: Negative check avoids listing all invalid states
 if (!isOpen(transaction)) {
-  // throw error
+    // throw error
 }
 ```
 
@@ -288,64 +292,63 @@ Deeply nested code is hard to read and error-prone. Strategies to flatten:
 
 #### 1. Use Guards & Fail Fast
 
-```typescript
+```kotlin
 // BAD: Deep nesting
-function messageUser(user, message) {
-  if (user) {
-    if (message) {
-      if (user.acceptsMessages) {
-        const success = user.sendMessage(message);
-        if (success) {
-          console.log('Message sent!');
+fun messageUser(user: User?, message: String?) {
+    if (user != null) {
+        if (message != null) {
+            if (user.acceptsMessages) {
+                val success = user.sendMessage(message)
+                if (success) {
+                    println("Message sent!")
+                }
+            }
         }
-      }
     }
-  }
 }
 
 // GOOD: Guard clause, fail fast
-function messageUser(user, message) {
-  if (!user || !message || !user.acceptsMessages) {
-    return;
-  }
-  user.sendMessage(message);
-  if (success) {
-    console.log('Message sent!');
-  }
+fun messageUser(user: User?, message: String?) {
+    if (user == null || message == null || !user.acceptsMessages) {
+        return
+    }
+    val success = user.sendMessage(message)
+    if (success) {
+        println("Message sent!")
+    }
 }
 ```
 
 #### 2. Extract Control Structures into Functions
 
-```typescript
+```kotlin
 // BAD: Nested control structure
-function connectDatabase(uri) {
-  if (!uri) {
-    throw new Error('An URI is required!');
-  }
-  const db = new Database(uri);
-  let success = db.connect();
-  if (!success) {
-    if (db.fallbackConnection) {
-      return db.fallbackConnectionDetails;
-    } else {
-      throw new Error('Could not connect!');
+fun connectDatabase(uri: String?): ConnectionDetails {
+    if (uri == null) {
+        throw IllegalArgumentException("An URI is required!")
     }
-  }
-  return db.connectionDetails;
+    val db = Database(uri)
+    val success = db.connect()
+    if (!success) {
+        if (db.fallbackConnection != null) {
+            return db.fallbackConnection
+        } else {
+            throw IllegalStateException("Could not connect!")
+        }
+    }
+    return db.connectionDetails
 }
 
 // GOOD: Extract nested logic
-function connectDatabase(uri) {
-  validateUri(uri);
+fun connectDatabase(uri: String?): ConnectionDetails {
+    validateUri(uri)
 
-  const db = new Database(uri);
-  let success = db.connect();
-  if (success) {
-    return db.connectionDetails;
-  } else {
-    return connectFallbackDatabase(db);
-  }
+    val db = Database(uri)
+    val success = db.connect()
+    if (success) {
+        return db.connectionDetails
+    }
+    return connectFallbackDatabase(db)
 }
 ```
 
@@ -353,81 +356,83 @@ function connectDatabase(uri) {
 
 Replace duplicated conditional logic with polymorphic objects.
 
-```typescript
+```kotlin
 // BAD: Repeated type checks
-function processTransaction(transaction) {
-  if (isPayment(transaction)) {
-    if (usesCreditCard(transaction)) {
-      processCreditCardPayment(transaction);
+fun processTransaction(transaction: Transaction) {
+    if (isPayment(transaction)) {
+        if (usesCreditCard(transaction)) {
+            processCreditCardPayment(transaction)
+        }
+        if (usesPayPal(transaction)) {
+            processPayPalPayment(transaction)
+        }
+    } else {
+        if (usesCreditCard(transaction)) {
+            processCreditCardRefund(transaction)
+        }
+        if (usesPayPal(transaction)) {
+            processPayPalRefund(transaction)
+        }
     }
-    if (usesPayPal(transaction)) {
-      processPayPalPayment(transaction);
-    }
-  } else {
-    if (usesCreditCard(transaction)) {
-      processCreditCardRefund(transaction);
-    }
-    if (usesPayPal(transaction)) {
-      processPayPalRefund(transaction);
-    }
-  }
 }
 
 // GOOD: Factory function with polymorphic object
-function getProcessors(transaction) {
-  if (usesCreditCard(transaction)) {
-    return { processPayment: processCreditCardPayment, processRefund: processCreditCardRefund };
-  }
-  if (usesPayPal(transaction)) {
-    return { processPayment: processPayPalPayment, processRefund: processPayPalRefund };
-  }
+data class Processors(
+    val processPayment: (Transaction) -> Unit,
+    val processRefund: (Transaction) -> Unit,
+)
+
+fun getProcessors(transaction: Transaction): Processors = when {
+    usesCreditCard(transaction) -> Processors(::processCreditCardPayment, ::processCreditCardRefund)
+    usesPayPal(transaction) -> Processors(::processPayPalPayment, ::processPayPalRefund)
+    else -> throw IllegalArgumentException("Unsupported payment method")
 }
 
-function processTransaction(transaction) {
-  const processors = getProcessors(transaction);
-  if (isPayment(transaction)) {
-    processors.processPayment(transaction);
-  } else {
-    processors.processRefund(transaction);
-  }
+fun processTransaction(transaction: Transaction) {
+    val processors = getProcessors(transaction)
+    if (isPayment(transaction)) {
+        processors.processPayment(transaction)
+    } else {
+        processors.processRefund(transaction)
+    }
 }
 ```
 
 #### 4. Embrace Errors (throw instead of error codes)
 
-```typescript
+```kotlin
 // BAD: Synthetic errors with status codes
-function createUser(email, password) {
-  const inputValidity = validateInput(email, password);
-  if (inputValidity.code === 1 || inputValidity.code === 2) {
-    console.log(inputValidity.message);
-    return;
-  }
-  // ... continue
+fun createUser(email: String, password: String) {
+    val inputValidity = validateInput(email, password)
+    if (inputValidity.code == 1 || inputValidity.code == 2) {
+        println(inputValidity.message)
+        return
+    }
+    // ... continue
 }
 
 // GOOD: Use real errors with try-catch
-function handleSignupRequest(request) {
-  try {
-    createUser(request.email, request.password);
-  } catch (error) {
-    console.log(error.message);
-  }
+fun handleSignupRequest(request: SignupRequest) {
+    try {
+        createUser(request.email, request.password)
+    } catch (e: IllegalArgumentException) {
+        println(e.message)
+    }
 }
 
-function createUser(email, password) {
-  validateInput(email, password);
-  // ... continue
+fun createUser(email: String, password: String) {
+    validateInput(email, password)
+    // ... continue
 }
 
-function validateInput(email, password) {
-  if (!email.includes('@') || password.length < 7) {
-    throw new Error('Input is invalid!');
-  }
-  const existingUser = findUserByEmail(email);
-  if (existingUser) {
-    throw new Error('Email is already taken!');
-  }
+fun validateInput(email: String, password: String) {
+    if (!email.contains('@') || password.length < 7) {
+        throw IllegalArgumentException("Input is invalid!")
+    }
+    val existingUser = findUserByEmail(email)
+    if (existingUser != null) {
+        throw IllegalStateException("Email is already taken!")
+    }
 }
 ```
 
@@ -439,26 +444,15 @@ function validateInput(email, password) {
 
 Distinguish between **objects** (hide data, expose behavior) and **data containers** (expose data, no behavior).
 
-```typescript
-// Data Container: exposes data publicly
-class UserData {
-  public name: string;
-  public age: number;
-}
+```kotlin
+// Data Container: exposes data publicly (data class is Kotlin's built-in data container)
+data class UserData(val name: String, val age: Int)
 
 // Object: hides data, exposes behavior
-class User {
-  private name: string;
-  private age: number;
-
-  constructor(name: string, age: number) {
-    this.name = name;
-    this.age = age;
-  }
-
-  greet() {
-    console.log(`Hi! I'm ${this.name} and I'm ${this.age} years old.`);
-  }
+class User(private val name: String, private val age: Int) {
+    fun greet() {
+        println("Hi! I'm $name and I'm $age years old.")
+    }
 }
 ```
 
@@ -481,27 +475,27 @@ Exercises to improve OO design. Follow strictly during practice, relax slightly 
 
 ### 1. One Level of Indentation per Method
 
-```typescript
+```kotlin
 // BAD: Multiple levels
-function process(orders: Order[]) {
-  for (const order of orders) {
-    if (order.isValid()) {
-      for (const item of order.items) {
-        if (item.inStock) {
-          // process...
+fun process(orders: List<Order>) {
+    for (order in orders) {
+        if (order.isValid()) {
+            for (item in order.items) {
+                if (item.inStock) {
+                    // process...
+                }
+            }
         }
-      }
     }
-  }
 }
 
 // GOOD: Extract methods
-function process(orders: Order[]) {
-  orders.filter(o => o.isValid()).forEach(processOrder);
+fun process(orders: List<Order>) {
+    orders.filter { it.isValid() }.forEach(::processOrder)
 }
 
-function processOrder(order: Order) {
-  order.items.filter(i => i.inStock).forEach(processItem);
+fun processOrder(order: Order) {
+    order.items.filter { it.inStock }.forEach(::processItem)
 }
 ```
 
@@ -509,101 +503,107 @@ function processOrder(order: Order) {
 
 Use early returns, guard clauses, or polymorphism.
 
-```typescript
+```kotlin
 // BAD: else
-function getDiscount(user: User): number {
-  if (user.isPremium) {
-    return 20;
-  } else {
-    return 0;
-  }
+fun getDiscount(user: User): Int {
+    if (user.isPremium) {
+        return 20
+    } else {
+        return 0
+    }
 }
 
 // GOOD: Early return
-function getDiscount(user: User): number {
-  if (user.isPremium) return 20;
-  return 0;
+fun getDiscount(user: User): Int {
+    if (user.isPremium) return 20
+    return 0
 }
 ```
+
+> In Kotlin, `if`/`when` used as **expressions** need an `else` branch (`val x = if (c) a else b`). The rule targets `else` branches in **control flow** that make you scroll - prefer early returns, `?:`, or `when` expressions.
 
 ### 3. Wrap All Primitives and Strings
 
 Primitives should be wrapped in domain objects when they have meaning.
 
-```typescript
+```kotlin
 // BAD: Primitive obsession
-function createUser(email: string, age: number) { }
+fun createUser(email: String, age: Int) { }
 
-// GOOD: Value objects
-class Email {
-  constructor(private value: string) {
-    if (!this.isValid(value)) throw new InvalidEmail();
-  }
-  private isValid(email: string): boolean { ... }
+// GOOD: Value objects (@JvmInline value class wraps a single primitive with zero overhead)
+@JvmInline
+value class Email(val value: String) {
+    init {
+        require(isValid(value)) { "Invalid email" }
+    }
+
+    private fun isValid(email: String): Boolean = email.contains('@')
 }
 
-class Age {
-  constructor(private value: number) {
-    if (value < 0 || value > 150) throw new InvalidAge();
-  }
+@JvmInline
+value class Age(val value: Int) {
+    init {
+        require(value in 0..150) { "Invalid age" }
+    }
 }
 
-function createUser(email: Email, age: Age) { }
+fun createUser(email: Email, age: Age) { }
 ```
 
 ### 4. First-Class Collections
 
 Any class with a collection should have no other instance variables.
 
-```typescript
+```kotlin
 // BAD: Collection mixed with other state
 class Order {
-  items: OrderItem[] = [];
-  customerId: string;
-  total: number;
+    val items = mutableListOf<OrderItem>()
+    lateinit var customerId: String
+    var total: Double = 0.0
 }
 
 // GOOD: Collection is its own class
-class OrderItems {
-  constructor(private items: OrderItem[] = []) {}
+class OrderItems(private val items: MutableList<OrderItem> = mutableListOf()) {
+    fun add(item: OrderItem) {
+        items += item
+    }
 
-  add(item: OrderItem): void { ... }
-  total(): Money { ... }
-  isEmpty(): boolean { ... }
+    fun total(): Money = TODO()
+
+    val isEmpty: Boolean
+        get() = items.isEmpty()
 }
 
-class Order {
-  constructor(
-    private items: OrderItems,
-    private customerId: CustomerId
-  ) {}
-}
+class Order(
+    private val items: OrderItems,
+    private val customerId: CustomerId,
+)
 ```
 
 ### 5. One Dot per Line (Law of Demeter)
 
 Don't chain through object graphs.
 
-```typescript
+```kotlin
 // BAD: Train wreck
-const city = order.customer.address.city;
+val city = order.customer.address.city
 
 // GOOD: Tell, don't ask
-const city = order.getShippingCity();
+val city = order.shippingCity
 ```
 
 ### 6. Don't Abbreviate
 
 If a name is too long to type, the class is doing too much.
 
-```typescript
+```kotlin
 // BAD
-const custRepo = new CustRepo();
-const ord = new Ord();
+val custRepo = CustRepo()
+val ord = Ord()
 
 // GOOD
-const customerRepository = new CustomerRepository();
-const order = new Order();
+val customerRepository = CustomerRepository()
+val order = Order()
 ```
 
 ### 7. Keep All Entities Small
@@ -618,61 +618,63 @@ If larger, it's probably doing too much. Split it.
 
 Forces small, focused classes.
 
-```typescript
+```kotlin
 // BAD: Too many variables
-class Order {
-  id: string;
-  customerId: string;
-  items: Item[];
-  total: number;
-  status: string;
-}
+class Order(
+    val id: String,
+    val customerId: String,
+    val items: List<Item>,
+    val total: Double,
+    val status: String,
+)
 
 // GOOD: Composed of smaller objects
-class Order {
-  constructor(
-    private id: OrderId,
-    private details: OrderDetails
-  ) {}
-}
+class Order(
+    private val id: OrderId,
+    private val details: OrderDetails,
+)
 
-class OrderDetails {
-  constructor(
-    private customer: Customer,
-    private lineItems: LineItems
-  ) {}
-}
+class OrderDetails(
+    private val customer: Customer,
+    private val lineItems: LineItems,
+)
 ```
 
 ### 9. No Getters/Setters/Properties
 
 Objects should have behavior, not just data. Tell objects what to do.
 
-```typescript
-// BAD: Data bag with getters
+```kotlin
+// BAD: Data bag with getters (a public var is a getter AND setter)
 class Account {
-  getBalance(): number { return this.balance; }
-  setBalance(value: number) { this.balance = value; }
+    var balance: Double = 0.0
 }
 
 // Caller does the work
-if (account.getBalance() >= amount) {
-  account.setBalance(account.getBalance() - amount);
+if (account.balance >= amount) {
+    account.balance = account.balance - amount
 }
 
 // GOOD: Behavior-rich object
-class Account {
-  withdraw(amount: Money): WithdrawResult {
-    if (!this.canWithdraw(amount)) {
-      return WithdrawResult.insufficientFunds();
+class Account(private var balance: Money) {
+    fun withdraw(amount: Money): WithdrawResult {
+        if (!canWithdraw(amount)) {
+            return WithdrawResult.InsufficientFunds
+        }
+        balance = balance - amount
+        return WithdrawResult.Success
     }
-    this.balance = this.balance.subtract(amount);
-    return WithdrawResult.success();
-  }
+
+    private fun canWithdraw(amount: Money): Boolean = !balance.isLessThan(amount)
+}
+
+sealed interface WithdrawResult {
+    data object InsufficientFunds : WithdrawResult
+    data object Success : WithdrawResult
 }
 
 // Caller tells, object decides
-const result = account.withdraw(amount);
+val result = account.withdraw(amount)
 ```
 
 ---
@@ -685,27 +687,27 @@ const result = account.withdraw(amount);
 
 Code explains what and how. Comments explain business reasons, non-obvious decisions, or warnings.
 
-```typescript
+```kotlin
 // BAD: Explains what (redundant)
 // Add 1 to counter
-counter++;
+counter++
 
 // GOOD: Explains why
 // Compensate for 0-based indexing in legacy API
-counter++;
+counter++
 ```
 
 ### Prefer Self-Documenting Code
 
 Instead of commenting, rename to make intent clear.
 
-```typescript
+```kotlin
 // BAD: Comment needed
 // Check if user can access premium features
 if (user.subscriptionLevel >= 2 && !user.isBanned) { }
 
 // GOOD: Self-documenting
-if (user.canAccessPremiumFeatures()) { }
+if (user.canAccessPremiumFeatures) { }
 ```
 
 ---
@@ -725,19 +727,19 @@ if (user.canAccessPremiumFeatures()) { }
 ### Storytelling
 Code should read top-to-bottom like a story. High-level at top, details below.
 
-```typescript
+```kotlin
 class OrderProcessor {
-  // Public API first
-  process(order: Order): ProcessResult {
-    this.validate(order);
-    this.calculateTotals(order);
-    return this.save(order);
-  }
+    // Public API first
+    fun process(order: Order): ProcessResult {
+        validate(order)
+        calculateTotals(order)
+        return save(order)
+    }
 
-  // Supporting methods below, in order of appearance
-  private validate(order: Order): void { ... }
-  private calculateTotals(order: Order): void { ... }
-  private save(order: Order): ProcessResult { ... }
+    // Supporting methods below, in order of appearance
+    private fun validate(order: Order) { /* ... */ }
+    private fun calculateTotals(order: Order) { /* ... */ }
+    private fun save(order: Order): ProcessResult = TODO()
 }
 ```
 
@@ -747,9 +749,9 @@ class OrderProcessor {
 
 ### Naming
 - [ ] Use **descriptive** and meaningful names
-  - Variables & Properties: Nouns or short phrases with adjectives
-  - Functions & Methods: Verbs or short phrases with adjectives
-  - Classes: Nouns
+   - Variables & Properties: Nouns or short phrases with adjectives
+   - Functions & Methods: Verbs or short phrases with adjectives
+   - Classes: Nouns
 - [ ] Be as **specific** as necessary and possible
 - [ ] Use **yes/no "questions"** for booleans (e.g. `isValid`)
 - [ ] Avoid **misleading** names
@@ -765,23 +767,23 @@ class OrderProcessor {
 ### Functions
 - [ ] **Limit parameters** - fewer is better, use objects to group
 - [ ] Functions should be **small and do one thing**
-  - Abstraction levels in the body should be **one level below** the function name
-  - **Don't mix** levels of abstraction
-  - But **avoid redundant splitting**!
+   - Abstraction levels in the body should be **one level below** the function name
+   - **Don't mix** levels of abstraction
+   - But **avoid redundant splitting**!
 - [ ] Stay **DRY** (Don't Repeat Yourself)
 - [ ] **Avoid unexpected side effects**
 
 ### Control Structures & Errors
 - [ ] Prefer **positive checks**
 - [ ] Avoid **deep nesting**
-  - Use **guard** statements and fail fast
-  - Use **polymorphism** and factory functions
-  - **Extract** control structures into separate functions
+   - Use **guard** statements and fail fast
+   - Use **polymorphism** and factory functions
+   - **Extract** control structures into separate functions
 - [ ] Use **real errors** (throw/catch) instead of synthetic error codes
 
 ### Objects & Classes
 - [ ] Build either **"real objects"** or **data containers** - don't mix
 - [ ] Build **small classes** focused on a **single responsibility** (not "single method"!)
 - [ ] Build classes with **high cohesion**
-- [ ] Follow the **Law of Demeter** for real objects (avoid `this.customer.lastPurchase.date`)
+- [ ] Follow the **Law of Demeter** for real objects (avoid `customer.lastPurchase.date`)
 - [ ] Follow the **SOLID principles** (especially SRP and OCP for clean code)

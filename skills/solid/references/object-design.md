@@ -45,17 +45,17 @@ If you can't answer clearly, the class needs refactoring.
 
 **Command objects to do work. Don't interrogate them and do the work yourself.**
 
-```typescript
+```kotlin
 // BAD: Asking, then doing
-if (account.getBalance() >= amount) {
-  account.setBalance(account.getBalance() - amount);
-  // more logic here...
+if (account.balance >= amount) {
+    account.balance = account.balance - amount
+    // more logic here...
 }
 
 // GOOD: Telling
-const result = account.withdraw(amount);
-if (result.isSuccess()) {
-  // ...
+val result = account.withdraw(amount)
+if (result is WithdrawResult.Success) {
+    // ...
 }
 ```
 
@@ -70,28 +70,34 @@ Every method has:
 - **Postconditions** - What will be true AFTER calling
 - **Invariants** - What is ALWAYS true about the object
 
-```typescript
-class BankAccount {
-  private balance: Money;
+```kotlin
+class BankAccount(private var balance: Money) {
+    // INVARIANT: balance is never negative
 
-  // INVARIANT: balance is never negative
+    // PRECONDITION: amount > 0
+    // POSTCONDITION: balance decreased by amount OR error returned
+    fun withdraw(amount: Money): WithdrawResult {
+        if (amount.isNegativeOrZero()) {
+            return WithdrawResult.InvalidAmount
+        }
 
-  // PRECONDITION: amount > 0
-  // POSTCONDITION: balance decreased by amount OR error returned
-  withdraw(amount: Money): WithdrawResult {
-    if (amount.isNegativeOrZero()) {
-      return WithdrawResult.invalidAmount();
+        if (balance.isLessThan(amount)) {
+            return WithdrawResult.InsufficientFunds
+        }
+
+        balance = balance - amount
+        return WithdrawResult.Success(balance)
     }
+}
 
-    if (this.balance.isLessThan(amount)) {
-      return WithdrawResult.insufficientFunds();
-    }
-
-    this.balance = this.balance.minus(amount);
-    return WithdrawResult.success(this.balance);
-  }
+sealed interface WithdrawResult {
+    data object InvalidAmount : WithdrawResult
+    data object InsufficientFunds : WithdrawResult
+    data class Success(val balance: Money) : WithdrawResult
 }
 ```
+
+> Kotlin has built-in contract tools: `require(condition) { ... }` for preconditions (throws `IllegalArgumentException`), `check(condition) { ... }` for invariants/state (throws `IllegalStateException`), and `init { }` blocks for constructor invariants.
 
 ---
 
@@ -111,25 +117,22 @@ class BankAccount {
 - Template Method pattern (intentional)
 
 ### Prefer Composition:
-```typescript
+```kotlin
 // BAD: Inheritance
-class PremiumUser extends User {
-  getDiscount(): number { return 20; }
+class PremiumUser : User() {
+    fun getDiscount(): Int = 20
 }
 
 // GOOD: Composition
-class User {
-  constructor(private discountPolicy: DiscountPolicy) {}
-
-  getDiscount(): number {
-    return this.discountPolicy.calculate();
-  }
+class User(private val discountPolicy: DiscountPolicy) {
+    val discount: Int
+        get() = discountPolicy.calculate()
 }
 
 // Now discount behavior is pluggable
-new User(new PremiumDiscount());
-new User(new StandardDiscount());
-new User(new NoDiscount());
+User(PremiumDiscount())
+User(StandardDiscount())
+User(NoDiscount())
 ```
 
 ---
@@ -144,15 +147,17 @@ A method should only call:
 3. Methods on objects it creates
 4. Methods on its direct components
 
-```typescript
+```kotlin
 // BAD: Reaching through objects
-order.getCustomer().getAddress().getCity();
+order.customer.address.city
 
 // GOOD: Ask the immediate friend
-order.getShippingCity();
+order.shippingCity
 ```
 
 This reduces coupling - changes to `Address` don't ripple through all callers.
+
+> Kotlin properties make chains look deceptively clean (`a.b.c.d` has no `get...()` noise), but the coupling is the same.
 
 ---
 
@@ -166,30 +171,30 @@ This reduces coupling - changes to `Address` don't ripple through all callers.
 3. **Type** - concrete class hidden behind interface
 4. **Design** - architectural decisions hidden from clients
 
-```typescript
+```kotlin
 // BAD: Exposed internals
 class Order {
-  public items: Item[] = [];
-  public total: number = 0;
+    val items = mutableListOf<Item>()
+    var total: Double = 0.0
 }
 
 // Client can corrupt state
-order.items.push(item);
-order.total = -999; // Oops!
+order.items += item
+order.total = -999.0 // Oops!
 
 // GOOD: Encapsulated
-class Order {
-  private items: OrderItems;
-  private total: Money;
+class Order(private val items: OrderItems) {
+    var total: Money = items.total()
+        private set // Read-only outside the class; Money is immutable, so no copy needed
 
-  addItem(item: Item): void {
-    this.items.add(item);
-    this.recalculateTotal();
-  }
+    fun addItem(item: Item) {
+        items.add(item)
+        recalculateTotal()
+    }
 
-  getTotal(): Money {
-    return this.total; // Returns copy or immutable
-  }
+    private fun recalculateTotal() {
+        total = items.total()
+    }
 }
 ```
 
@@ -199,35 +204,32 @@ class Order {
 
 **Replace conditionals with types.**
 
-```typescript
+```kotlin
 // BAD: Type checking
-function calculateShipping(method: string, value: number): number {
-  if (method === 'standard') return value < 50 ? 5 : 0;
-  if (method === 'express') return 15;
-  if (method === 'overnight') return 25;
-  throw new Error('Unknown method');
+fun calculateShipping(method: String, value: Double): Double {
+    if (method == "standard") return if (value < 50.0) 5.0 else 0.0
+    if (method == "express") return 15.0
+    if (method == "overnight") return 25.0
+    throw IllegalArgumentException("Unknown method")
 }
 
 // GOOD: Polymorphism
 interface ShippingMethod {
-  calculateCost(orderValue: number): number;
+    fun calculateCost(orderValue: Double): Double
 }
 
-class StandardShipping implements ShippingMethod {
-  calculateCost(orderValue: number): number {
-    return orderValue < 50 ? 5 : 0;
-  }
+class StandardShipping : ShippingMethod {
+    override fun calculateCost(orderValue: Double): Double =
+        if (orderValue < 50.0) 5.0 else 0.0
 }
 
-class ExpressShipping implements ShippingMethod {
-  calculateCost(orderValue: number): number {
-    return 15;
-  }
+class ExpressShipping : ShippingMethod {
+    override fun calculateCost(orderValue: Double): Double = 15.0
 }
 
 // Usage - no conditionals
-function calculateShipping(method: ShippingMethod, value: number): number {
-  return method.calculateCost(value);
+fun calculateShipping(method: ShippingMethod, value: Double): Double {
+    return method.calculateCost(value)
 }
 ```
 
@@ -241,25 +243,30 @@ function calculateShipping(method: ShippingMethod, value: number): number {
 - Comparable by value
 - Examples: `Money`, `Email`, `Address`, `DateRange`
 
-```typescript
-class Money {
-  constructor(
-    private readonly amount: number,
-    private readonly currency: string
-  ) {}
-
-  equals(other: Money): boolean {
-    return this.amount === other.amount &&
-           this.currency === other.currency;
-  }
-
-  add(other: Money): Money {
-    if (this.currency !== other.currency) {
-      throw new CurrencyMismatch();
+```kotlin
+// `data class` with only `val` properties is the idiomatic Kotlin value object:
+// equals/hashCode/toString are generated by value
+data class Money(val amount: BigDecimal, val currency: Currency) {
+    operator fun plus(other: Money): Money {
+        if (currency != other.currency) {
+            throw CurrencyMismatchException(currency, other.currency)
+        }
+        return Money(amount + other.amount, currency)
     }
-    return new Money(this.amount + other.amount, this.currency);
-  }
+
+    operator fun minus(other: Money): Money {
+        if (currency != other.currency) {
+            throw CurrencyMismatchException(currency, other.currency)
+        }
+        return Money(amount - other.amount, currency)
+    }
+
+    companion object {
+        fun dollars(amount: Long) = Money(BigDecimal.valueOf(amount), Currency.getInstance("USD"))
+        fun euros(amount: Long) = Money(BigDecimal.valueOf(amount), Currency.getInstance("EUR"))
+    }
 }
+// Note: BigDecimal.equals is scale-sensitive ("1.0" != "1") - normalize scale on creation
 ```
 
 ### Entities
@@ -268,21 +275,20 @@ class Money {
 - Comparable by identity
 - Examples: `User`, `Order`, `Product`
 
-```typescript
-class User {
-  constructor(
-    private readonly id: UserId,
-    private email: Email,
-    private name: Name
-  ) {}
+```kotlin
+// NOT a data class - entities compare by identity, not attributes
+class User(
+    val id: UserId,
+    private var email: Email,
+    private val name: Name,
+) {
+    override fun equals(other: Any?): Boolean = other is User && id == other.id
 
-  equals(other: User): boolean {
-    return this.id.equals(other.id); // Identity comparison
-  }
+    override fun hashCode(): Int = id.hashCode()
 
-  changeEmail(newEmail: Email): void {
-    this.email = newEmail; // Still same user
-  }
+    fun changeEmail(newEmail: Email) {
+        email = newEmail // Still same user
+    }
 }
 ```
 
@@ -296,33 +302,35 @@ A cluster of objects treated as a single unit for data changes.
 - External code only references the root
 - Root enforces invariants for the entire cluster
 
-```typescript
+```kotlin
 // Order is the aggregate root
 class Order {
-  private items: OrderItem[] = [];
+    private val items = mutableListOf<OrderItem>()
 
-  // All access through the root
-  addItem(product: Product, quantity: number): void {
-    const item = new OrderItem(product, quantity);
-    this.items.push(item);
-    this.validateTotal();
-  }
-
-  removeItem(itemId: ItemId): void {
-    this.items = this.items.filter(i => !i.id.equals(itemId));
-  }
-
-  // Root enforces invariants
-  private validateTotal(): void {
-    if (this.calculateTotal().exceeds(MAX_ORDER_VALUE)) {
-      throw new OrderTotalExceeded();
+    // All access through the root
+    fun addItem(product: Product, quantity: Int) {
+        val item = OrderItem(product, quantity)
+        items += item
+        validateTotal()
     }
-  }
+
+    fun removeItem(itemId: ItemId) {
+        items.removeAll { it.id == itemId }
+    }
+
+    // Root enforces invariants
+    private fun validateTotal() {
+        if (calculateTotal() > MAX_ORDER_VALUE) {
+            throw OrderTotalExceededException()
+        }
+    }
+
+    private fun calculateTotal(): Double = TODO()
 }
 
 // BAD: Accessing items directly
-order.items.push(new OrderItem(...)); // Bypasses validation!
+order.items += OrderItem(/* ... */) // Bypasses validation!
 
 // GOOD: Through the root
-order.addItem(product, 2); // Validation happens
+order.addItem(product, 2) // Validation happens
 ```

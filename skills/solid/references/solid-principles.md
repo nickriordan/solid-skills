@@ -14,28 +14,31 @@ God objects that do everything - hard to test, hard to change, hard to understan
 ### How to Apply
 Each class handles ONE responsibility. If you find yourself saying "and" when describing what a class does, split it.
 
-```typescript
+```kotlin
 // BAD: Multiple responsibilities
 class Order {
-  calculateTotal(): number { ... }
-  saveToDatabase(): void { ... }    // Persistence
-  generateInvoice(): string { ... } // Presentation
+    fun calculateTotal(): Double = TODO()
+    fun saveToDatabase() = TODO()            // Persistence
+    fun generateInvoice(): String = TODO()   // Presentation
 }
 
 // GOOD: Single responsibility each
 class Order {
-  private items: OrderItem[] = [];
+    private val items = mutableListOf<OrderItem>()
 
-  addItem(item: OrderItem): void { ... }
-  calculateTotal(): number { ... }
+    fun addItem(item: OrderItem) {
+        items += item
+    }
+
+    fun calculateTotal(): Double = TODO()
 }
 
 class OrderRepository {
-  save(order: Order): Promise<void> { ... }
+    suspend fun save(order: Order) = TODO()
 }
 
 class InvoiceGenerator {
-  generate(order: Order): Invoice { ... }
+    fun generate(order: Order): Invoice = TODO()
 }
 ```
 
@@ -56,38 +59,34 @@ Having to modify existing, tested code every time requirements change. Risk of b
 ### How to Apply
 Design abstractions that allow new behavior through new classes, not edits to existing ones.
 
-```typescript
+```kotlin
 // BAD: Must modify to add new shipping
 class ShippingCalculator {
-  calculate(type: string, value: number): number {
-    if (type === 'standard') return value < 50 ? 5 : 0;
-    if (type === 'express') return 15;
-    // Must add more ifs for new types!
-  }
+    fun calculate(type: String, value: Double): Double = when (type) {
+        "standard" -> if (value < 50.0) 5.0 else 0.0
+        "express" -> 15.0
+        // Must add more branches for new types!
+        else -> throw IllegalArgumentException("Unknown type: $type")
+    }
 }
 
 // GOOD: Open for extension
 interface ShippingMethod {
-  calculateCost(orderValue: number): number;
+    fun calculateCost(orderValue: Double): Double
 }
 
-class StandardShipping implements ShippingMethod {
-  calculateCost(orderValue: number): number {
-    return orderValue < 50 ? 5 : 0;
-  }
+class StandardShipping : ShippingMethod {
+    override fun calculateCost(orderValue: Double): Double =
+        if (orderValue < 50.0) 5.0 else 0.0
 }
 
-class ExpressShipping implements ShippingMethod {
-  calculateCost(orderValue: number): number {
-    return 15;
-  }
+class ExpressShipping : ShippingMethod {
+    override fun calculateCost(orderValue: Double): Double = 15.0
 }
 
 // Add new shipping by creating new class, not modifying existing
-class SameDayShipping implements ShippingMethod {
-  calculateCost(orderValue: number): number {
-    return 25;
-  }
+class SameDayShipping : ShippingMethod {
+    override fun calculateCost(orderValue: Double): Double = 25.0
 }
 ```
 
@@ -106,29 +105,27 @@ Subclasses that break expectations, requiring type-checking and special cases.
 ### How to Apply
 Subclasses must honor the contract of the parent. If the parent returns positive numbers, subclasses cannot return negatives.
 
-```typescript
+```kotlin
 // BAD: Violates parent's contract
-class DiscountPolicy {
-  getDiscount(value: number): number {
-    return 0; // Non-negative expected
-  }
+open class DiscountPolicy {
+    open fun getDiscount(value: Double): Double {
+        return 0.0 // Non-negative expected
+    }
 }
 
-class WeirdDiscount extends DiscountPolicy {
-  getDiscount(value: number): number {
-    return -5; // Increases cost! Breaks expectations
-  }
+class WeirdDiscount : DiscountPolicy() {
+    override fun getDiscount(value: Double): Double {
+        return -5.0 // Increases cost! Breaks expectations
+    }
 }
 
 // GOOD: Enforces contract
-class DiscountPolicy {
-  constructor(private discount: number) {
-    if (discount < 0) throw new Error("Discount must be non-negative");
-  }
+class DiscountPolicy(private val discount: Double) {
+    init {
+        require(discount >= 0) { "Discount must be non-negative" }
+    }
 
-  getDiscount(): number {
-    return this.discount;
-  }
+    fun getDiscount(): Double = discount
 }
 ```
 
@@ -147,40 +144,40 @@ Fat interfaces that force partial implementations, empty methods, or throws.
 ### How to Apply
 Split large interfaces into smaller, cohesive ones. Clients depend only on what they need.
 
-```typescript
+```kotlin
 // BAD: Fat interface
 interface WarehouseDevice {
-  printLabel(orderId: string): void;
-  scanBarcode(): string;
-  packageItem(orderId: string): void;
+    fun printLabel(orderId: String)
+    fun scanBarcode(): String
+    fun packageItem(orderId: String)
 }
 
-class BasicPrinter implements WarehouseDevice {
-  printLabel(orderId: string): void { /* works */ }
-  scanBarcode(): string { throw new Error("Not supported"); } // Forced!
-  packageItem(orderId: string): void { throw new Error("Not supported"); }
+class BasicPrinter : WarehouseDevice {
+    override fun printLabel(orderId: String) { /* works */ }
+    override fun scanBarcode(): String = TODO("Not supported") // Forced!
+    override fun packageItem(orderId: String) = TODO("Not supported") // Forced!
 }
 
 // GOOD: Segregated interfaces
 interface LabelPrinter {
-  printLabel(orderId: string): void;
+    fun printLabel(orderId: String)
 }
 
 interface BarcodeScanner {
-  scanBarcode(): string;
+    fun scanBarcode(): String
 }
 
 interface ItemPackager {
-  packageItem(orderId: string): void;
+    fun packageItem(orderId: String)
 }
 
-class BasicPrinter implements LabelPrinter {
-  printLabel(orderId: string): void { /* only what it does */ }
+class BasicPrinter : LabelPrinter {
+    override fun printLabel(orderId: String) { /* only what it does */ }
 }
 ```
 
 ### Detection
-If you see `throw new Error("Not implemented")` or empty method bodies, the interface is too fat.
+If you see `TODO()` or empty method bodies, the interface is too fat.
 
 ---
 
@@ -194,33 +191,31 @@ Tight coupling to specific implementations (databases, APIs, frameworks). Hard t
 ### How to Apply
 Depend on interfaces, inject implementations.
 
-```typescript
+```kotlin
 // BAD: Direct dependency on concrete class
 class OrderService {
-  private emailService = new SendGridEmailService(); // Locked in!
+    private val emailService = SendGridEmailService() // Locked in!
 
-  confirmOrder(email: string): void {
-    this.emailService.send(email, "Order confirmed");
-  }
+    fun confirmOrder(email: String) {
+        emailService.send(email, "Order confirmed")
+    }
 }
 
 // GOOD: Depend on abstraction
 interface EmailService {
-  send(to: string, message: string): void;
+    fun send(to: String, message: String)
 }
 
-class OrderService {
-  constructor(private emailService: EmailService) {}
-
-  confirmOrder(email: string): void {
-    this.emailService.send(email, "Order confirmed");
-  }
+class OrderService(private val emailService: EmailService) {
+    fun confirmOrder(email: String) {
+        emailService.send(email, "Order confirmed")
+    }
 }
 
 // Now can inject any implementation
-new OrderService(new SendGridEmailService());
-new OrderService(new SESEmailService());
-new OrderService(new MockEmailService()); // For tests!
+OrderService(SendGridEmailService())
+OrderService(SESEmailService())
+OrderService(MockEmailService()) // For tests!
 ```
 
 ### The Dependency Rule
@@ -259,4 +254,4 @@ These principles scale beyond classes:
 | OCP | Add, don't modify | `if/else` chains for types |
 | LSP | Subtypes are substitutable | Type-checking in calling code |
 | ISP | Small, focused interfaces | Empty method implementations |
-| DIP | Depend on abstractions | `new ConcreteClass()` in business logic |
+| DIP | Depend on abstractions | `ConcreteClass()` constructed inside business logic |

@@ -1,5 +1,7 @@
 # Solid Skills
 
+This is a clone of the solid skills repository at ramziddin/solid-skills but adapted for the Kotlin programming language.
+
 Professional software engineering skills for AI coding agents. Transforms code into senior-engineer quality software through SOLID principles, TDD, clean code practices, and professional software design.
 
 Skills follow the [Agent Skills](https://github.com/anthropics/skills) format.
@@ -8,7 +10,7 @@ Skills follow the [Agent Skills](https://github.com/anthropics/skills) format.
 
 ### solid
 
-Transform junior-level code into senior-engineer quality software. Primarily designed for **TypeScript** and **NestJS** projects, but applicable to any object-oriented codebase.
+Transform junior-level code into senior-engineer quality software. Primarily designed for **Kotlin** projects (JVM backends such as Spring Boot or Ktor, and Compose UIs), but applicable to any object-oriented codebase.
 
 **Use when:**
 
@@ -32,7 +34,7 @@ Transform junior-level code into senior-engineer quality software. Primarily des
 
 **Reference documentation included:**
 
-- `solid-principles.md` - SOLID principles with TypeScript examples
+- `solid-principles.md` - SOLID principles with Kotlin examples
 - `tdd.md` - Test-Driven Development practices
 - `testing.md` - Testing strategies and patterns
 - `clean-code.md` - Clean code guidelines
@@ -50,6 +52,13 @@ Transform junior-level code into senior-engineer quality software. Primarily des
 - Uses value objects for domain primitives (IDs, emails, money)
 - Follows Law of Demeter and Tell Don't Ask
 - Keeps methods under 10 lines, classes under 50 lines
+
+**Conventions used in examples (idiomatic Kotlin):**
+
+- `@JvmInline value class` for single-field value objects; `data class` with only `val` properties for data containers and multi-field value objects
+- `sealed interface` for closed result types, `object` for singletons, `by lazy` for lazy proxies, interface delegation (`by`) for decorators
+- `suspend fun` wherever code is asynchronous
+- [Kotest](https://kotest.io) `DescribeSpec` for tests and [MockK](https://mockk.io) for mocks
 
 ## Installation
 

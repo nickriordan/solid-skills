@@ -75,18 +75,15 @@ Respect future readers (including yourself). Write for humans first.
 3. Prefer boring, well-understood approaches
 4. Question every abstraction
 
-```typescript
+```kotlin
 // Over-engineered
-class UserServiceFactoryProvider {
-  private static instance: UserServiceFactoryProvider;
-
-  static getInstance(): UserServiceFactoryProvider { ... }
-  createFactory(): UserServiceFactory { ... }
+object UserServiceFactoryProvider {
+    fun createFactory(): UserServiceFactory = TODO()
 }
 
 // KISS
 class UserService {
-  getUser(id: string): User { ... }
+    fun getUser(id: String): User = TODO()
 }
 ```
 
@@ -108,22 +105,22 @@ class UserService {
 3. **Cognitive load** - More to understand
 4. **Wrong abstraction** - Guessing future needs incorrectly
 
-```typescript
+```kotlin
 // YAGNI violation: Building for hypothetical needs
 class User {
-  // "We might need these someday"
-  middleName?: string;
-  secondaryEmail?: string;
-  faxNumber?: string;
-  linkedinProfile?: string;
-  twitterHandle?: string;
+    // "We might need these someday"
+    val middleName: String? = null
+    val secondaryEmail: String? = null
+    val faxNumber: String? = null
+    val linkedinProfile: String? = null
+    val twitterHandle: String? = null
 }
 
 // YAGNI: Only what's needed NOW
-class User {
-  name: string;
-  email: Email;
-}
+class User(
+    val name: String,
+    val email: Email,
+)
 ```
 
 ---
@@ -145,37 +142,40 @@ Duplication #3 → NOW extract it
 ```
 
 ### Example:
-```typescript
+```kotlin
 // First time - leave it
-function processUserOrder(order) {
-  validate(order);
-  calculateTax(order);
-  save(order);
+fun processUserOrder(order: Order) {
+    validate(order)
+    calculateTax(order)
+    save(order)
 }
 
 // Second time - note the similarity, but leave it
-function processGuestOrder(order) {
-  validate(order);
-  calculateTax(order);
-  save(order);
-  sendGuestEmail(order);
+fun processGuestOrder(order: Order) {
+    validate(order)
+    calculateTax(order)
+    save(order)
+    sendGuestEmail(order)
 }
 
 // Third time - NOW extract
-function processCorporateOrder(order) {
-  validate(order);
-  calculateTax(order);
-  save(order);
-  applyCorporateDiscount(order);
+fun processCorporateOrder(order: Order) {
+    validate(order)
+    calculateTax(order)
+    save(order)
+    applyCorporateDiscount(order)
 }
 
 // After three, extract the common parts
-function processOrder(order: Order, postProcessing: (o: Order) => void) {
-  validate(order);
-  calculateTax(order);
-  save(order);
-  postProcessing(order);
+fun processOrder(order: Order, postProcessing: (Order) -> Unit) {
+    validate(order)
+    calculateTax(order)
+    save(order)
+    postProcessing(order)
 }
+
+// Call with a trailing lambda
+processOrder(order) { sendGuestEmail(it) }
 ```
 
 ---
@@ -191,45 +191,43 @@ function processOrder(order: Order, postProcessing: (o: Order) => void) {
 - **Data** vs **Behavior**
 
 ### Example:
-```typescript
+```kotlin
 // BAD: Mixed concerns
 class OrderProcessor {
-  process(order: Order) {
-    // Validation
-    if (!order.items.length) throw new Error('Empty');
+    fun process(order: Order) {
+        // Validation
+        if (order.items.isEmpty()) throw IllegalArgumentException("Empty")
 
-    // Business logic
-    let total = 0;
-    for (const item of order.items) {
-      total += item.price * item.quantity;
+        // Business logic
+        var total = 0.0
+        for (item in order.items) {
+            total += item.price * item.quantity
+        }
+
+        // Persistence
+        val db = Database()
+        db.query("INSERT INTO orders...")
+
+        // Notification
+        val email = EmailClient()
+        email.send(order.customer.email, "Order confirmed")
     }
-
-    // Persistence
-    const db = new Database();
-    db.query(`INSERT INTO orders...`);
-
-    // Notification
-    const email = new EmailClient();
-    email.send(order.customer.email, 'Order confirmed');
-  }
 }
 
 // GOOD: Separated concerns
-class OrderProcessor {
-  constructor(
-    private validator: OrderValidator,
-    private calculator: OrderCalculator,
-    private repository: OrderRepository,
-    private notifier: OrderNotifier
-  ) {}
-
-  process(order: Order): ProcessResult {
-    this.validator.validate(order);
-    const total = this.calculator.calculateTotal(order);
-    const savedOrder = this.repository.save(order);
-    this.notifier.notifyConfirmation(savedOrder);
-    return ProcessResult.success(savedOrder);
-  }
+class OrderProcessor(
+    private val validator: OrderValidator,
+    private val calculator: OrderCalculator,
+    private val repository: OrderRepository,
+    private val notifier: OrderNotifier,
+) {
+    fun process(order: Order): ProcessResult {
+        validator.validate(order)
+        val total = calculator.calculateTotal(order)
+        val savedOrder = repository.save(order)
+        notifier.notifyConfirmation(savedOrder)
+        return ProcessResult.success(savedOrder)
+    }
 }
 ```
 
@@ -269,18 +267,18 @@ Every time you touch code:
 In priority order (from XP):
 
 1. **Runs all the tests**
-   - If it doesn't work, nothing else matters
+    - If it doesn't work, nothing else matters
 
 2. **Expresses intent**
-   - Clear names, obvious structure
-   - Code tells the story
+    - Clear names, obvious structure
+    - Code tells the story
 
 3. **No duplication**
-   - DRY (but Rule of Three)
-   - Single source of truth
+    - DRY (but Rule of Three)
+    - Single source of truth
 
 4. **Minimal**
-   - Fewest classes and methods possible
-   - Remove anything unnecessary
+    - Fewest classes and methods possible
+    - Remove anything unnecessary
 
 If these four are true, the design is simple enough.

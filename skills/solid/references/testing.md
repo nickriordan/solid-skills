@@ -3,19 +3,21 @@
 ## The Testing Pyramid
 
 ```
-       /\
-      /  \        E2E Tests (Few)
-     /----\       - Full system
-    /      \      - Slow, brittle
-   /--------\
-  /          \    Integration Tests (Some)
- /------------\   - Multiple components
-/              \  - Medium speed
-----------------
-      Unit Tests (Many)
-      - Single unit
-      - Fast, isolated
+        /\
+       /  \        E2E Tests (Few)
+      /----\       - Full system
+     /      \      - Slow, brittle
+    /--------\
+   /          \    Integration Tests (Some)
+  /------------\   - Multiple components
+ /              \  - Medium speed
+ ----------------
+       Unit Tests (Many)
+       - Single unit
+       - Fast, isolated
 ```
+
+Examples use [Kotest](https://kotest.io) (`DescribeSpec`) and [MockK](https://mockk.io) for mocks.
 
 ## Test Types
 
@@ -28,16 +30,18 @@ Test ONE class or function in isolation.
 - No external dependencies (mocked)
 - Most of your tests should be unit tests
 
-```typescript
-describe('Order', () => {
-  it('calculates total correctly', () => {
-    const order = new Order();
-    order.addItem({ price: 100 });
-    order.addItem({ price: 50 });
+```kotlin
+class OrderTest : DescribeSpec({
+    describe("Order") {
+        it("calculates total correctly") {
+            val order = Order()
+            order.addItem(OrderItem(price = 100.0))
+            order.addItem(OrderItem(price = 50.0))
 
-    expect(order.calculateTotal()).toBe(150);
-  });
-});
+            order.calculateTotal() shouldBe 150.0
+        }
+    }
+})
 ```
 
 ### Integration Tests
@@ -49,25 +53,31 @@ Test multiple components together.
 - Test boundaries between components
 - Fewer than unit tests
 
-```typescript
-describe('OrderService Integration', () => {
-  let db: Database;
-  let service: OrderService;
+```kotlin
+class OrderServiceIntegrationTest : DescribeSpec() {
+    lateinit var db: Database
+    lateinit var service: OrderService
 
-  beforeAll(async () => {
-    db = await Database.connect();
-    service = new OrderService(new PostgresOrderRepo(db));
-  });
+    init {
+        beforeSpec {
+            db = Database.connect()
+            service = OrderService(PostgresOrderRepo(db))
+        }
 
-  it('saves and retrieves an order', async () => {
-    const order = Order.create({ customerId: '123' });
-    await service.save(order);
+        describe("OrderService Integration") {
+            it("saves and retrieves an order") {
+                val order = Order.create(customerId = "123")
+                service.save(order)
 
-    const retrieved = await service.findById(order.id);
-    expect(retrieved).toEqual(order);
-  });
-});
+                val retrieved = service.findById(order.id)
+                retrieved shouldBe order
+            }
+        }
+    }
+}
 ```
+
+> Shared fixture state must live on the spec class - Kotlin does not allow `lateinit` locals inside the builder lambda, so use the `init` block form when a test needs `beforeSpec`/`afterSpec` setup.
 
 ### E2E / Acceptance Tests
 
@@ -78,18 +88,18 @@ Test the entire system from user perspective.
 - Most brittle (many moving parts)
 - Test critical paths only
 
-```typescript
-describe('Checkout Flow', () => {
-  it('user can complete purchase', async () => {
-    await page.goto('/products');
-    await page.click('[data-testid="add-to-cart"]');
-    await page.click('[data-testid="checkout"]');
-    await page.fill('[name="card"]', '4242424242424242');
-    await page.click('[data-testid="pay"]');
+```kotlin
+describe("Checkout Flow") {
+    it("user can complete purchase") {
+        page.navigate("/products")                       // Playwright for Java
+        page.getByTestId("add-to-cart").click()
+        page.getByTestId("checkout").click()
+        page.locator("[name=\"card\"]").fill("4242424242424242")
+        page.getByTestId("pay").click()
 
-    expect(await page.textContent('h1')).toBe('Order Confirmed');
-  });
-});
+        page.locator("h1").textContent() shouldBe "Order Confirmed"
+    }
+}
 ```
 
 ---
@@ -98,19 +108,19 @@ describe('Checkout Flow', () => {
 
 Structure EVERY test this way:
 
-```typescript
-it('applies discount to premium users', () => {
-  // ARRANGE - Set up the test world
-  const user = new User({ isPremium: true });
-  const cart = new Cart(user);
-  cart.addItem({ price: 100 });
+```kotlin
+it("applies discount to premium users") {
+    // ARRANGE - Set up the test world
+    val user = User(isPremium = true)
+    val cart = Cart(user)
+    cart.addItem(Item(price = 100.0))
 
-  // ACT - Execute the behavior under test
-  const total = cart.calculateTotal();
+    // ACT - Execute the behavior under test
+    val total = cart.calculateTotal()
 
-  // ASSERT - Verify the expected outcome
-  expect(total).toBe(80); // 20% discount
-});
+    // ASSERT - Verify the expected outcome
+    total shouldBe 80.0 // 20% discount
+}
 ```
 
 ### Writing AAA Backwards
@@ -127,35 +137,37 @@ Sometimes easier to write in reverse:
 
 ### Bad: Abstract, Technical
 
-```typescript
-it('should work correctly')
-it('handles the edge case')
-it('sets the data property')
+```kotlin
+it("should work correctly")
+it("handles the edge case")
+it("sets the data property")
 ```
 
 ### Good: Concrete Examples, Domain Language
 
-```typescript
-it('calculates 20% discount for premium users')
-it('returns error when cart is empty')
-it('recognizes "racecar" as a palindrome')
+```kotlin
+it("calculates 20% discount for premium users")
+it("returns error when cart is empty")
+it("recognizes \"racecar\" as a palindrome")
 ```
 
 ### Format
 
-```typescript
+```kotlin
 // Option 1: should + behavior
-it('should apply tax based on shipping state')
+it("should apply tax based on shipping state")
 
 // Option 2: when + then
-it('when adding 2 + 3, then returns 5')
+it("when adding 2 + 3, then returns 5")
 
 // Option 3: Given-When-Then (for complex scenarios)
-describe('given a premium user', () => {
-  describe('when they checkout', () => {
-    it('then they receive 20% discount', () => { ... });
-  });
-});
+describe("given a premium user") {
+    describe("when they checkout") {
+        it("then they receive 20% discount") { /* ... */ }
+    }
+}
+
+// Kotest's BehaviorSpec gives you given/when/then keywords directly
 ```
 
 ---
@@ -166,65 +178,65 @@ describe('given a premium user', () => {
 
 Object passed but never used.
 
-```typescript
-const dummyLogger = {} as Logger;
-new UserService(realRepo, dummyLogger);
+```kotlin
+// fun interface Logger { fun log(message: String) }
+val dummyLogger = Logger { }
+UserService(realRepo, dummyLogger)
 ```
 
 ### Stub
 
 Returns predefined values.
 
-```typescript
-const stubRepo: UserRepo = {
-  findById: () => Promise.resolve(new User({ name: 'Test' })),
-  save: () => Promise.resolve(),
-};
+```kotlin
+val stubRepo = object : UserRepo {
+    override suspend fun findById(id: String): User? = User(name = "Test")
+    override suspend fun save(user: User) { /* no-op */ }
+}
 ```
 
 ### Spy
 
 Records how it was called.
 
-```typescript
-const emailSpy = {
-  sentEmails: [] as string[],
-  send(to: string, message: string) {
-    this.sentEmails.push(to);
-  }
-};
+```kotlin
+val emailSpy = object : EmailService {
+    val sentEmails = mutableListOf<String>()
+
+    override fun send(to: String, message: String) {
+        sentEmails += to
+    }
+}
 
 // Later
-expect(emailSpy.sentEmails).toContain('user@example.com');
+emailSpy.sentEmails shouldContain "user@example.com"
 ```
 
 ### Mock
 
 Verifies expected interactions.
 
-```typescript
-const mockRepo = jest.fn<UserRepo>();
-mockRepo.save.mockResolvedValue(undefined);
+```kotlin
+val mockRepo: UserRepo = mockk()
+coEvery { mockRepo.save(any()) } just Runs
 
 // After test
-expect(mockRepo.save).toHaveBeenCalledWith(expectedUser);
+coVerify { mockRepo.save(expectedUser) }
 ```
 
 ### Fake
 
 Working implementation (simplified).
 
-```typescript
-class InMemoryUserRepo implements UserRepo {
-  private users: Map<string, User> = new Map();
+```kotlin
+class InMemoryUserRepo : UserRepo {
+    private val users = mutableMapOf<String, User>()
 
-  async save(user: User): Promise<void> {
-    this.users.set(user.id, user);
-  }
+    override suspend fun save(user: User) {
+        users[user.id] = user
+    }
 
-  async findById(id: string): Promise<User | null> {
-    return this.users.get(id) || null;
-  }
+    override suspend fun findById(id: String): User? = users[id]
 }
 ```
 
@@ -238,20 +250,20 @@ class InMemoryUserRepo implements UserRepo {
 - Test business rules, value objects, entities
 - Fast, comprehensive
 
-```typescript
-describe('Money', () => {
-  it('adds amounts with same currency', () => {
-    const a = Money.dollars(10);
-    const b = Money.dollars(20);
-    expect(a.add(b).equals(Money.dollars(30))).toBe(true);
-  });
+```kotlin
+describe("Money") {
+    it("adds amounts with same currency") {
+        val a = Money.dollars(10)
+        val b = Money.dollars(20)
+        (a + b) shouldBe Money.dollars(30)
+    }
 
-  it('throws when adding different currencies', () => {
-    const usd = Money.dollars(10);
-    const eur = Money.euros(10);
-    expect(() => usd.add(eur)).toThrow(CurrencyMismatch);
-  });
-});
+    it("throws when adding different currencies") {
+        val usd = Money.dollars(10)
+        val eur = Money.euros(10)
+        shouldThrow<CurrencyMismatchException> { usd + eur }
+    }
+}
 ```
 
 ### Application Layer
@@ -259,19 +271,19 @@ describe('Money', () => {
 - Integration tests with mocked infrastructure
 - Test use case orchestration
 
-```typescript
-describe('CreateOrderUseCase', () => {
-  it('creates order and sends confirmation', async () => {
-    const orderRepo = new InMemoryOrderRepo();
-    const emailService = { send: jest.fn() };
-    const useCase = new CreateOrderUseCase(orderRepo, emailService);
+```kotlin
+describe("CreateOrderUseCase") {
+    it("creates order and sends confirmation") {
+        val orderRepo = InMemoryOrderRepo()
+        val emailService = mockk<EmailService>(relaxed = true)
+        val useCase = CreateOrderUseCase(orderRepo, emailService)
 
-    await useCase.execute({ customerId: '123', items: [...] });
+        useCase.execute(customerId = "123", items = listOf(/* ... */))
 
-    expect(orderRepo.count()).toBe(1);
-    expect(emailService.send).toHaveBeenCalled();
-  });
-});
+        orderRepo.count() shouldBe 1
+        verify { emailService.send(any(), any()) }
+    }
+}
 ```
 
 ### Infrastructure Layer
@@ -279,22 +291,26 @@ describe('CreateOrderUseCase', () => {
 - Integration tests with real dependencies
 - Test database, API integrations
 
-```typescript
-describe('PostgresOrderRepo', () => {
-  let repo: PostgresOrderRepo;
+```kotlin
+class PostgresOrderRepoTest : DescribeSpec() {
+    lateinit var repo: PostgresOrderRepo
 
-  beforeAll(async () => {
-    repo = new PostgresOrderRepo(testDb);
-  });
+    init {
+        beforeSpec {
+            repo = PostgresOrderRepo(testDb)
+        }
 
-  it('persists and retrieves order', async () => {
-    const order = Order.create({ ... });
-    await repo.save(order);
+        describe("PostgresOrderRepo") {
+            it("persists and retrieves order") {
+                val order = Order.create(/* ... */)
+                repo.save(order)
 
-    const found = await repo.findById(order.id);
-    expect(found).toEqual(order);
-  });
-});
+                val found = repo.findById(order.id)
+                found shouldBe order
+            }
+        }
+    }
+}
 ```
 
 ---
@@ -311,33 +327,36 @@ Focus integration tests on:
 
 Verify implementations match interfaces.
 
-```typescript
+```kotlin
 // Shared contract test
-function testUserRepoContract(createRepo: () => UserRepo) {
-  describe('UserRepo Contract', () => {
-    let repo: UserRepo;
+abstract class UserRepoContractTest(
+    private val createRepo: () -> UserRepo,
+) : DescribeSpec() {
+    lateinit var repo: UserRepo
 
-    beforeEach(() => {
-      repo = createRepo();
-    });
+    init {
+        beforeTest {
+            repo = createRepo()
+        }
 
-    it('saves and retrieves user', async () => {
-      const user = User.create({ name: 'Test' });
-      await repo.save(user);
-      const found = await repo.findById(user.id);
-      expect(found).toEqual(user);
-    });
+        describe("UserRepo Contract") {
+            it("saves and retrieves user") {
+                val user = User.create(name = "Test")
+                repo.save(user)
+                val found = repo.findById(user.id)
+                found shouldBe user
+            }
 
-    it('returns null for missing user', async () => {
-      const found = await repo.findById('nonexistent');
-      expect(found).toBeNull();
-    });
-  });
+            it("returns null for missing user") {
+                repo.findById("nonexistent").shouldBeNull()
+            }
+        }
+    }
 }
 
 // Apply to all implementations
-testUserRepoContract(() => new InMemoryUserRepo());
-testUserRepoContract(() => new PostgresUserRepo(testDb));
+class InMemoryUserRepoTest : UserRepoContractTest({ InMemoryUserRepo() })
+class PostgresUserRepoTest : UserRepoContractTest({ PostgresUserRepo(testDb) })
 ```
 
 ---
@@ -346,40 +365,28 @@ testUserRepoContract(() => new PostgresUserRepo(testDb));
 
 Create test objects easily.
 
-```typescript
+```kotlin
 class OrderBuilder {
-  private props: Partial<OrderProps> = {
-    id: 'order-1',
-    customerId: 'cust-1',
-    items: [],
-    status: 'pending',
-  };
+    private var id: String = "order-1"
+    private var customerId: String = "cust-1"
+    private var items: List<Item> = emptyList()
+    private var status: OrderStatus = OrderStatus.PENDING
 
-  withId(id: string): OrderBuilder {
-    this.props.id = id;
-    return this;
-  }
+    fun withId(id: String) = apply { this.id = id }
 
-  withItems(items: Item[]): OrderBuilder {
-    this.props.items = items;
-    return this;
-  }
+    fun withItems(items: List<Item>) = apply { this.items = items }
 
-  paid(): OrderBuilder {
-    this.props.status = 'paid';
-    return this;
-  }
+    fun paid() = apply { status = OrderStatus.PAID }
 
-  build(): Order {
-    return Order.create(this.props as OrderProps);
-  }
+    fun build(): Order =
+        Order.create(id = id, customerId = customerId, items = items, status = status)
 }
 
 // Usage
-const order = new OrderBuilder()
-  .withItems([{ sku: 'ABC', price: 100 }])
-  .paid()
-  .build();
+val order = OrderBuilder()
+    .withItems(listOf(Item(sku = "ABC", price = 100.0)))
+    .paid()
+    .build()
 ```
 
 ---

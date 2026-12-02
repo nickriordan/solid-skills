@@ -12,30 +12,30 @@ Write a failing test that describes the behavior you want. The test should:
 - Describe WHAT, not HOW
 - Be a concrete example, not an abstract statement
 
-```typescript
+```kotlin
 // BAD: Abstract
-it('can add numbers', () => { ... });
+it("can add numbers") { /* ... */ }
 
 // GOOD: Concrete example
-it('when adding 2 + 3, returns 5', () => { ... });
+it("when adding 2 + 3, returns 5") { /* ... */ }
 ```
 
 ### GREEN Phase
 Write the **simplest possible code** to make the test pass. Two strategies:
 
 1. **Fake It** - Return a hardcoded value
-   ```typescript
-   add(a: number, b: number): number {
-     return 5; // Simplest thing!
-   }
-   ```
+    ```kotlin
+    fun add(a: Int, b: Int): Int {
+        return 5 // Simplest thing!
+    }
+    ```
 
 2. **Obvious Implementation** - If you know the solution
-   ```typescript
-   add(a: number, b: number): number {
-     return a + b;
-   }
-   ```
+    ```kotlin
+    fun add(a: Int, b: Int): Int {
+        return a + b
+    }
+    ```
 
 **Prefer Fake It** when learning or unsure. Let more tests drive the real implementation.
 
@@ -58,7 +58,7 @@ This is where **design happens**. Look for:
 
 Why? Wrong abstractions are worse than duplication. Wait for the pattern to emerge.
 
-```typescript
+```kotlin
 // Duplication #1 - Leave it
 // Duplication #2 - Note it, leave it
 // Duplication #3 - NOW extract it
@@ -90,19 +90,19 @@ Higher priority = simpler. Avoid jumping to complex transformations too early.
 
 Structure every test:
 
-```typescript
-it('calculates total with discount', () => {
-  // ARRANGE - Set up the world
-  const order = new Order();
-  order.addItem({ price: 100 });
-  const discount = new PercentDiscount(10);
+```kotlin
+it("calculates total with discount") {
+    // ARRANGE - Set up the world
+    val order = Order()
+    order.addItem(OrderItem(price = 100.0))
+    val discount = PercentDiscount(10)
 
-  // ACT - Execute the behavior
-  const total = order.calculateTotal(discount);
+    // ACT - Execute the behavior
+    val total = order.calculateTotal(discount)
 
-  // ASSERT - Verify the outcome
-  expect(total).toBe(90);
-});
+    // ASSERT - Verify the outcome
+    total shouldBe 90.0
+}
 ```
 
 ## Writing Tests Backwards
@@ -119,12 +119,12 @@ Sometimes it helps to write AAA in reverse:
 - **One example per test** for easy debugging
 - Avoid leaking implementation details
 
-```typescript
+```kotlin
 // BAD: Technical, implementation-focused
-it('should set the data property to 1', () => { ... });
+it("should set the data property to 1") { /* ... */ }
 
 // GOOD: Behavior-focused, domain language
-it('should recognize "mom" as a palindrome', () => { ... });
+it("should recognize \"mom\" as a palindrome") { /* ... */ }
 ```
 
 ## Classic vs Mockist TDD

@@ -13,34 +13,69 @@ Enable the development team to:
 
 ### 1. Vertical Boundaries (Features/Slices)
 
-Organize by **feature**, not by technical layer.
+Organize by **feature**, not by technical layer. In a Gradle project the code lives under the standard source sets (`src/main/kotlin`, `src/test/kotlin`), and in Kotlin the package must match the directory path - so the first packages after the root package are the features.
 
 ```
 BAD: Layer-first
-src/
-  controllers/
-    UserController.ts
-    OrderController.ts
-  services/
-    UserService.ts
-    OrderService.ts
-  repositories/
-    UserRepository.ts
-    OrderRepository.ts
+shop/
+  build.gradle.kts
+  settings.gradle.kts
+  src/main/kotlin/com/example/shop/
+    controllers/
+      UserController.kt
+      OrderController.kt
+    services/
+      UserService.kt
+      OrderService.kt
+    repositories/
+      UserRepository.kt
+      OrderRepository.kt
 
 GOOD: Feature-first
-src/
-  users/
-    UserController.ts
-    UserService.ts
-    UserRepository.ts
-  orders/
-    OrderController.ts
-    OrderService.ts
-    OrderRepository.ts
+shop/
+  build.gradle.kts
+  settings.gradle.kts
+  src/main/kotlin/com/example/shop/
+    users/
+      UserController.kt
+      UserService.kt
+      UserRepository.kt
+    orders/
+      OrderController.kt
+      OrderService.kt
+      OrderRepository.kt
+  src/test/kotlin/com/example/shop/    # tests mirror the feature packages
+    users/
+      UserServiceTest.kt
+    orders/
+      OrderServiceTest.kt
 ```
 
-**Why:** Changes to "users" feature stay in `users/`. High cohesion within features.
+**Why:** Changes to the "users" feature stay in the `users` package and its test mirror. High cohesion within features.
+
+#### Scaling Up: One Gradle Subproject per Feature
+
+Packages are a convention; a Gradle subproject (module) is a **compiler-enforced** boundary. When features grow, promote each one to its own subproject in a multi-project build:
+
+```
+shop/
+  settings.gradle.kts                  # include(":shared", ":users", ":orders")
+  build.gradle.kts                     # root: plugins and dependencies common to all subprojects
+  shared/
+    build.gradle.kts
+    src/main/kotlin/com/example/shop/shared/
+    src/test/kotlin/com/example/shop/shared/
+  users/
+    build.gradle.kts                   # depends on :shared only - cannot see :orders
+    src/main/kotlin/com/example/shop/users/
+    src/test/kotlin/com/example/shop/users/
+  orders/
+    build.gradle.kts                   # depends on :shared only
+    src/main/kotlin/com/example/shop/orders/
+    src/test/kotlin/com/example/shop/orders/
+```
+
+`users` code cannot reference `orders` internals unless `users/build.gradle.kts` declares that dependency - the dependency rule (next section) becomes a build failure instead of a code-review comment.
 
 ### 2. Horizontal Boundaries (Layers)
 
@@ -72,41 +107,41 @@ Infrastructure → Application → Domain
 - Domain has zero dependencies on infrastructure
 - Use interfaces to invert dependencies
 
-```typescript
+```kotlin
 // Domain defines the interface (inner)
 interface UserRepository {
-  save(user: User): Promise<void>;
-  findById(id: UserId): Promise<User | null>;
+    suspend fun save(user: User)
+    suspend fun findById(id: UserId): User?
 }
 
 // Infrastructure implements it (outer)
-class PostgresUserRepository implements UserRepository {
-  save(user: User): Promise<void> {
-    // SQL here
-  }
+class PostgresUserRepository : UserRepository {
+    override suspend fun save(user: User) {
+        // SQL here
+    }
+
+    override suspend fun findById(id: UserId): User? = TODO()
 }
 
 // Domain service uses the interface
-class UserService {
-  constructor(private repo: UserRepository) {} // Depends on abstraction
-}
+class UserService(private val repo: UserRepository) // Depends on abstraction
 ```
 
 ### 4. Contracts
 
 Interfaces define boundaries between components.
 
-```typescript
+```kotlin
 // The contract
 interface PaymentGateway {
-  charge(amount: Money, card: CardDetails): Promise<ChargeResult>;
-  refund(chargeId: string): Promise<RefundResult>;
+    suspend fun charge(amount: Money, card: CardDetails): ChargeResult
+    suspend fun refund(chargeId: String): RefundResult
 }
 
 // Multiple implementations possible
-class StripeGateway implements PaymentGateway { }
-class PayPalGateway implements PaymentGateway { }
-class MockGateway implements PaymentGateway { }  // For tests
+class StripeGateway : PaymentGateway { /* ... */ }
+class PayPalGateway : PaymentGateway { /* ... */ }
+class MockGateway : PaymentGateway { /* ... */ }  // For tests
 ```
 
 ### 5. Cross-Cutting Concerns
@@ -119,15 +154,19 @@ Concerns that span multiple features: logging, auth, validation, error handling.
 - Aspect-oriented approaches
 - Base classes (use sparingly)
 
-```typescript
-// Middleware approach
-class LoggingMiddleware {
-  handle(request: Request, next: Handler): Response {
-    console.log(`Request: ${request.path}`);
-    const response = next(request);
-    console.log(`Response: ${response.status}`);
-    return response;
-  }
+```kotlin
+fun interface Handler {
+    fun handle(request: Request): Response
+}
+
+// Middleware approach - wrap the next handler in the chain
+class LoggingMiddleware(private val next: Handler) : Handler {
+    override fun handle(request: Request): Response {
+        println("Request: ${request.path}")
+        val response = next.handle(request)
+        println("Response: ${response.status}")
+        return response
+    }
 }
 ```
 
@@ -184,32 +223,40 @@ Similar to Hexagonal, with explicit layers:
 
 ---
 
-## Feature-Driven Structure (Frontend)
+## Feature-Driven Structure (UI - Compose Multiplatform)
 
 ```
-src/
-  features/
-    auth/
-      components/
-        LoginForm.tsx
-        SignupForm.tsx
-      hooks/
-        useAuth.ts
-      services/
-        authService.ts
-      types/
-        auth.types.ts
-      index.ts  # Public API
-    checkout/
-      components/
-      hooks/
-      services/
-      types/
-      index.ts
-  shared/
-    components/  # Truly shared UI
-    hooks/       # Truly shared hooks
-    utils/       # Truly shared utilities
+shop-ui/                                    # Compose Multiplatform Gradle project
+  build.gradle.kts                          # kotlin("multiplatform") + org.jetbrains.compose plugins
+  settings.gradle.kts
+  src/
+    commonMain/kotlin/com/example/shop/
+      auth/
+        ui/
+          LoginForm.kt
+          SignupForm.kt
+        viewmodel/
+          AuthViewModel.kt
+        data/
+          AuthService.kt
+        model/
+          AuthModels.kt
+        AuthFeature.kt                      # Public API
+      checkout/
+        ui/
+        viewmodel/
+        data/
+        model/
+      shared/
+        ui/                                 # Truly shared composables
+        viewmodel/                          # Truly shared view models
+        util/                               # Truly shared utilities
+    commonTest/kotlin/com/example/shop/     # tests mirror the feature packages
+      auth/
+        AuthViewModelTest.kt
+    androidMain/kotlin/com/example/shop/    # platform-specific code, same feature packages
+    iosMain/kotlin/com/example/shop/
+    desktopMain/kotlin/com/example/shop/
 ```
 
 ---
@@ -217,29 +264,39 @@ src/
 ## Feature-Driven Structure (Backend)
 
 ```
-src/
-  modules/
+shop/                                       # single Gradle project
+  build.gradle.kts
+  settings.gradle.kts
+  src/main/kotlin/com/example/shop/
     users/
       domain/
-        User.ts
-        UserRepository.ts  # Interface
+        User.kt
+        UserRepository.kt                   # Interface
       application/
-        CreateUser.ts      # Use case
-        GetUser.ts         # Use case
+        CreateUser.kt                       # Use case
+        GetUser.kt                          # Use case
       infrastructure/
-        PostgresUserRepo.ts
+        PostgresUserRepo.kt
       presentation/
-        UserController.ts
-        UserDTO.ts
+        UserController.kt
+        UserDTO.kt
     orders/
       domain/
       application/
       infrastructure/
       presentation/
-  shared/
-    domain/        # Shared value objects
-    infrastructure/ # Shared infra utilities
+    shared/
+      domain/                               # Shared value objects
+      infrastructure/                        # Shared infra utilities
+  src/test/kotlin/com/example/shop/         # tests mirror the structure
+    users/
+      domain/
+        UserTest.kt
+      application/
+        CreateUserTest.kt
 ```
+
+> Each feature's layers (`domain`, `application`, `infrastructure`, `presentation`) are packages here. Note that the package path `com.example.shop.users` is identical whether `users` is a package in this single project or its own Gradle subproject (see *Scaling Up* above) - promoting a feature to a module changes no imports.
 
 ---
 

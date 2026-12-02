@@ -69,7 +69,7 @@ See: [references/solid-principles.md](references/solid-principles.md)
 5. **Searchability** - Unique, greppable names
 
 **Functions:**
-- Minimize parameters (0 best, 1 good, 2 okay, 3+ use parameter objects)
+- Minimize parameters (0 best, 1 good, 2 okay, 3+ use parameter objects or named arguments)
 - Keep functions small and focused on one thing
 - All operations at the same level of abstraction, one level below the function name
 - Don't mix abstraction levels in a single function
@@ -77,7 +77,7 @@ See: [references/solid-principles.md](references/solid-principles.md)
 - Avoid unexpected side effects (function name must imply all effects)
 
 **Control Structures:**
-- Prefer positive checks (`isEmpty(x)` over `!hasContent(x)`)
+- Prefer positive checks (`x.isEmpty()` over `!hasContent(x)`)
 - Avoid deep nesting - use guards and fail fast
 - Extract nested control structures into separate functions
 - Use polymorphism and factory functions to eliminate repeated conditionals
@@ -86,25 +86,30 @@ See: [references/solid-principles.md](references/solid-principles.md)
 **Structure:**
 - One level of indentation per method
 - No `else` keyword when possible (early returns)
-- When validating untrusted strings against an object/map, use `Object.hasOwn(...)` (or `Object.prototype.hasOwnProperty.call(...)`) — do not use the `in` operator, which matches prototype keys
-- **ALWAYS wrap primitives in domain objects** - IDs, emails, money amounts, etc.
-- First-class collections (wrap arrays in classes)
+- When validating untrusted strings as map keys, use `Map.containsKey(key)` (or `key in map`) on a `Map` - never reflective lookups (`Class.getMethod`, `KClass.memberProperties`) driven by untrusted input
+- **ALWAYS wrap primitives in domain objects** - IDs, emails, money amounts, etc. (use `@JvmInline value class` for single-field wrappers, `data class` with only `val`s for multi-field value objects)
+- First-class collections (wrap lists in classes)
 - One dot per line (Law of Demeter)
 - Keep entities small (< 50 lines for classes, < 10 for methods)
 - No more than two instance variables per class
-- Distinguish between **objects** (hide data, expose behavior) and **data containers** (expose data) - don't mix types
+- Distinguish between **objects** (hide data, expose behavior) and **data containers** (`data class` - expose data) - don't mix types
 
 **Value Objects are MANDATORY for:**
-```typescript
+```kotlin
 // ALWAYS create value objects for:
-class UserId { constructor(private readonly value: string) {} }
-class Email { constructor(private readonly value: string) { /* validate */ } }
-class Money { constructor(private readonly amount: number, private readonly currency: string) {} }
-class OrderId { constructor(private readonly value: string) {} }
+@JvmInline value class UserId(val value: String)
+@JvmInline value class OrderId(val value: String)
+data class Money(val amount: BigDecimal, val currency: Currency)
+@JvmInline
+value class Email(val value: String) {
+    init {
+        require('@' in value) { "Invalid email" }
+    }
+}
 
 // NEVER use raw primitives for domain concepts:
-// BAD: function createOrder(userId: string, email: string)
-// GOOD: function createOrder(userId: UserId, email: Email)
+// BAD: fun createOrder(userId: String, email: String)
+// GOOD: fun createOrder(userId: UserId, email: Email)
 ```
 
 See: [references/clean-code.md](references/clean-code.md)
@@ -204,21 +209,21 @@ See: [references/design-patterns.md](references/design-patterns.md)
 3. **E2E/Acceptance Tests** - Full system, user perspective
 
 **Arrange-Act-Assert Pattern:**
-```typescript
+```kotlin
 // Arrange - Set up test state
-const calculator = new Calculator();
+val calculator = Calculator()
 
 // Act - Execute the behavior
-const result = calculator.add(2, 3);
+val result = calculator.add(2, 3)
 
 // Assert - Verify the outcome
-expect(result).toBe(5);
+result shouldBe 5
 ```
 
 **Test Naming:** Use concrete examples, not abstract statements
-```typescript
-// BAD: 'can add numbers'
-// GOOD: 'when adding 2 + 3, returns 5'
+```kotlin
+// BAD: "can add numbers"
+// GOOD: "when adding 2 + 3, returns 5"
 ```
 
 See: [references/testing.md](references/testing.md)

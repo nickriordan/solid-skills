@@ -22,7 +22,7 @@ Misuse of OO principles.
 
 | Smell | Symptom | Refactoring |
 |-------|---------|-------------|
-| **Switch Statements** | Type checking, large switch/if-else | Replace with Polymorphism |
+| **Switch Statements** | Type checking, large `when`/if-else | Replace with Polymorphism |
 | **Parallel Inheritance** | Adding subclass requires adding another | Merge Hierarchies |
 | **Refused Bequest** | Subclass doesn't use parent methods | Replace Inheritance with Delegation |
 | **Alternative Classes** | Different interfaces, same concept | Rename, Extract Superclass |
@@ -54,7 +54,7 @@ Excessive coupling between classes.
 |-------|---------|-------------|
 | **Feature Envy** | Method uses another class's data extensively | Move Method |
 | **Inappropriate Intimacy** | Classes know too much about each other | Move Method, Extract Class |
-| **Message Chains** | `a.getB().getC().getD()` | Hide Delegate |
+| **Message Chains** | `a.b.c.d` | Hide Delegate |
 | **Middle Man** | Class only delegates | Inline Class |
 
 ---
@@ -65,39 +65,39 @@ Excessive coupling between classes.
 
 **Symptom:** Method > 10 lines, doing multiple things.
 
-```typescript
+```kotlin
 // SMELL
-function processOrder(order: Order) {
-  // Validate
-  if (!order.items.length) throw new Error('Empty');
-  if (!order.customer) throw new Error('No customer');
+fun processOrder(order: Order) {
+    // Validate
+    if (order.items.isEmpty()) throw IllegalArgumentException("Empty")
+    val customer = order.customer ?: throw IllegalArgumentException("No customer")
 
-  // Calculate
-  let total = 0;
-  for (const item of order.items) {
-    total += item.price * item.quantity;
-    if (item.discount) {
-      total -= item.discount;
+    // Calculate
+    var total = 0.0
+    for (item in order.items) {
+        total += item.price * item.quantity
+        if (item.discount != null) {
+            total -= item.discount
+        }
     }
-  }
 
-  // Apply tax
-  const taxRate = getTaxRate(order.customer.state);
-  total = total * (1 + taxRate);
+    // Apply tax
+    val taxRate = getTaxRate(customer.state)
+    total = total * (1 + taxRate)
 
-  // Save
-  db.orders.insert({ ...order, total });
+    // Save
+    db.orders.insert(order.copy(total = total))
 
-  // Notify
-  emailService.send(order.customer.email, 'Order confirmed');
+    // Notify
+    emailService.send(customer.email, "Order confirmed")
 }
 
 // REFACTORED
-function processOrder(order: Order) {
-  validateOrder(order);
-  const total = calculateTotal(order);
-  saveOrder(order, total);
-  notifyCustomer(order);
+fun processOrder(order: Order) {
+    validateOrder(order)
+    val total = calculateTotal(order)
+    saveOrder(order, total)
+    notifyCustomer(order)
 }
 ```
 
@@ -105,70 +105,70 @@ function processOrder(order: Order) {
 
 **Symptom:** Class with many responsibilities, > 50 lines.
 
-```typescript
+```kotlin
 // SMELL: God class
 class User {
-  // User data
-  name: string;
-  email: string;
+    // User data
+    lateinit var name: String
+    lateinit var email: String
 
-  // Authentication
-  login() { }
-  logout() { }
-  resetPassword() { }
+    // Authentication
+    fun login() { }
+    fun logout() { }
+    fun resetPassword() { }
 
-  // Preferences
-  setTheme() { }
-  setLanguage() { }
+    // Preferences
+    fun setTheme() { }
+    fun setLanguage() { }
 
-  // Notifications
-  sendEmail() { }
-  sendSMS() { }
+    // Notifications
+    fun sendEmail() { }
+    fun sendSMS() { }
 
-  // Billing
-  charge() { }
-  refund() { }
+    // Billing
+    fun charge() { }
+    fun refund() { }
 }
 
 // REFACTORED: Separate classes
-class User { name: string; email: string; }
-class AuthService { login(); logout(); resetPassword(); }
-class UserPreferences { setTheme(); setLanguage(); }
-class NotificationService { sendEmail(); sendSMS(); }
-class BillingService { charge(); refund(); }
+class User(val name: String, val email: String)
+class AuthService { fun login() { } fun logout() { } fun resetPassword() { } }
+class UserPreferences { fun setTheme() { } fun setLanguage() { } }
+class NotificationService { fun sendEmail() { } fun sendSMS() { } }
+class BillingService { fun charge() { } fun refund() { } }
 ```
 
 ### 3. Feature Envy
 
 **Symptom:** Method uses another class's data more than its own.
 
-```typescript
+```kotlin
 // SMELL: Order envies Customer
-class Order {
-  calculateShipping(customer: Customer): number {
-    if (customer.country === 'US') {
-      if (customer.state === 'CA') return 10;
-      return 15;
+class Order(private val customer: Customer) {
+    fun calculateShipping(): Double {
+        if (customer.country == "US") {
+            if (customer.state == "CA") return 10.0
+            return 15.0
+        }
+        return 25.0
     }
-    return 25;
-  }
 }
 
 // REFACTORED: Move to Customer
-class Customer {
-  getShippingCost(): number {
-    if (this.country === 'US') {
-      if (this.state === 'CA') return 10;
-      return 15;
+class Customer(val country: String, val state: String) {
+    fun getShippingCost(): Double {
+        if (country == "US") {
+            if (state == "CA") return 10.0
+            return 15.0
+        }
+        return 25.0
     }
-    return 25;
-  }
 }
 
-class Order {
-  calculateShipping(): number {
-    return this.customer.getShippingCost();
-  }
+class Order(private val customer: Customer) {
+    fun calculateShipping(): Double {
+        return customer.getShippingCost()
+    }
 }
 ```
 
@@ -176,29 +176,31 @@ class Order {
 
 **Symptom:** Using primitives for domain concepts.
 
-```typescript
+```kotlin
 // SMELL
-function createUser(email: string, age: number, zipCode: string) {
-  // No validation, easy to pass wrong values
-  if (!email.includes('@')) throw new Error();
-  if (age < 0) throw new Error();
+fun createUser(email: String, age: Int, zipCode: String) {
+    // No validation, easy to pass wrong values
+    if (!email.contains('@')) throw IllegalArgumentException()
+    if (age < 0) throw IllegalArgumentException()
 }
 
 // REFACTORED: Value objects
-class Email {
-  constructor(private value: string) {
-    if (!value.includes('@')) throw new InvalidEmail();
-  }
+@JvmInline
+value class Email(val value: String) {
+    init {
+        require('@' in value) { "Invalid email" }
+    }
 }
 
-class Age {
-  constructor(private value: number) {
-    if (value < 0 || value > 150) throw new InvalidAge();
-  }
+@JvmInline
+value class Age(val value: Int) {
+    init {
+        require(value in 0..150) { "Invalid age" }
+    }
 }
 
-function createUser(email: Email, age: Age, address: Address) {
-  // Type system prevents invalid data
+fun createUser(email: Email, age: Age, address: Address) {
+    // Type system prevents invalid data
 }
 ```
 
@@ -206,77 +208,89 @@ function createUser(email: Email, age: Age, address: Address) {
 
 **Symptom:** Switching on type, repeated across codebase.
 
-```typescript
-// SMELL
-function getArea(shape: Shape): number {
-  switch (shape.type) {
-    case 'circle': return Math.PI * shape.radius ** 2;
-    case 'rectangle': return shape.width * shape.height;
-    case 'triangle': return 0.5 * shape.base * shape.height;
-  }
+```kotlin
+// SMELL: same `when` repeated for every operation
+sealed interface Shape
+data class Circle(val radius: Double) : Shape
+data class Rectangle(val width: Double, val height: Double) : Shape
+data class Triangle(val base: Double, val height: Double) : Shape
+
+fun getArea(shape: Shape): Double = when (shape) {
+    is Circle -> PI * shape.radius * shape.radius
+    is Rectangle -> shape.width * shape.height
+    is Triangle -> 0.5 * shape.base * shape.height
 }
 
-function getPerimeter(shape: Shape): number {
-  switch (shape.type) { // Same switch again!
-    case 'circle': return 2 * Math.PI * shape.radius;
+fun getPerimeter(shape: Shape): Double = when (shape) { // Same `when` again!
+    is Circle -> 2 * PI * shape.radius
     // ...
-  }
 }
 
 // REFACTORED: Polymorphism
 interface Shape {
-  getArea(): number;
-  getPerimeter(): number;
+    fun getArea(): Double
+    fun getPerimeter(): Double
 }
 
-class Circle implements Shape {
-  constructor(private radius: number) {}
-  getArea(): number { return Math.PI * this.radius ** 2; }
-  getPerimeter(): number { return 2 * Math.PI * this.radius; }
+class Circle(private val radius: Double) : Shape {
+    override fun getArea(): Double = PI * radius * radius
+    override fun getPerimeter(): Double = 2 * PI * radius
 }
 ```
+
+> An exhaustive `when` over a `sealed` hierarchy is acceptable when it appears **once** (e.g. serialization). The smell is repeating the same type dispatch across many functions - adding a type then means editing every one of them.
 
 ### 6. Inappropriate Intimacy
 
 **Symptom:** Classes know too much about each other's internals.
 
-```typescript
+```kotlin
 // SMELL
-class Order {
-  process() {
-    const inventory = new Inventory();
-    // Reaching into inventory's internals
-    for (const item of this.items) {
-      const stock = inventory.stockLevels[item.sku];
-      if (stock.quantity < item.quantity) {
-        throw new Error('Out of stock');
-      }
-      inventory.stockLevels[item.sku].quantity -= item.quantity;
+class Order(private val items: List<OrderItem>) {
+    fun process() {
+        val inventory = Inventory()
+        // Reaching into inventory's internals
+        for (item in items) {
+            val stock = inventory.stockLevels.getValue(item.sku)
+            if (stock.quantity < item.quantity) {
+                throw IllegalStateException("Out of stock")
+            }
+            inventory.stockLevels.getValue(item.sku).quantity -= item.quantity
+        }
     }
-  }
 }
 
 // REFACTORED: Tell, don't ask
 class Inventory {
-  reserve(items: OrderItem[]): ReserveResult {
-    // Inventory manages its own state
-    for (const item of items) {
-      if (!this.canReserve(item)) {
-        return ReserveResult.outOfStock(item);
-      }
+    private val stockLevels = mutableMapOf<String, Stock>()
+
+    fun reserve(items: List<OrderItem>): ReserveResult {
+        // Inventory manages its own state
+        for (item in items) {
+            if (!canReserve(item)) {
+                return ReserveResult.OutOfStock(item)
+            }
+        }
+        deductStock(items)
+        return ReserveResult.Success
     }
-    this.deductStock(items);
-    return ReserveResult.success();
-  }
+
+    private fun canReserve(item: OrderItem): Boolean = TODO()
+    private fun deductStock(items: List<OrderItem>) = TODO()
 }
 
-class Order {
-  process(inventory: Inventory) {
-    const result = inventory.reserve(this.items);
-    if (!result.isSuccess()) {
-      throw new OutOfStockError(result.failedItem);
+sealed interface ReserveResult {
+    data object Success : ReserveResult
+    data class OutOfStock(val failedItem: OrderItem) : ReserveResult
+}
+
+class Order(private val items: List<OrderItem>) {
+    fun process(inventory: Inventory) {
+        val result = inventory.reserve(items)
+        if (result is ReserveResult.OutOfStock) {
+            throw OutOfStockException(result.failedItem)
+        }
     }
-  }
 }
 ```
 
@@ -284,31 +298,31 @@ class Order {
 
 **Symptom:** "Just in case" abstractions that aren't used.
 
-```typescript
+```kotlin
 // SMELL: Over-engineered for hypothetical needs
 interface PaymentProcessor {
-  process(): void;
-  rollback(): void;
-  audit(): void;
-  generateReport(): void;
-  scheduleRecurring(): void;
+    fun process()
+    fun rollback()
+    fun audit()
+    fun generateReport()
+    fun scheduleRecurring()
 }
 
-class StripeProcessor implements PaymentProcessor {
-  process() { /* actual code */ }
-  rollback() { throw new Error('Not implemented'); }
-  audit() { throw new Error('Not implemented'); }
-  generateReport() { throw new Error('Not implemented'); }
-  scheduleRecurring() { throw new Error('Not implemented'); }
+class StripeProcessor : PaymentProcessor {
+    override fun process() { /* actual code */ }
+    override fun rollback() = TODO("Not implemented")
+    override fun audit() = TODO("Not implemented")
+    override fun generateReport() = TODO("Not implemented")
+    override fun scheduleRecurring() = TODO("Not implemented")
 }
 
 // REFACTORED: YAGNI
 interface PaymentProcessor {
-  process(): void;
+    fun process()
 }
 
-class StripeProcessor implements PaymentProcessor {
-  process() { /* actual code */ }
+class StripeProcessor : PaymentProcessor {
+    override fun process() { /* actual code */ }
 }
 // Add other methods when actually needed
 ```
@@ -322,7 +336,7 @@ class StripeProcessor implements PaymentProcessor {
 3. **Review in pairs** - Fresh eyes catch smells
 4. **Refactor continuously** - Don't let smells accumulate
 5. **Apply SOLID** - Prevents structural smells
-6. **Use static analysis** - Tools catch common issues
+6. **Use static analysis** - Tools catch common issues (Detekt, klint)
 
 ---
 

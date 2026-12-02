@@ -29,20 +29,10 @@ Patterns should solve problems you HAVE, not problems you MIGHT have.
 
 **Warning:** Often overused. Consider dependency injection instead.
 
-```typescript
-class Logger {
-  private static instance: Logger;
-
-  private constructor() {}
-
-  static getInstance(): Logger {
-    if (!Logger.instance) {
-      Logger.instance = new Logger();
-    }
-    return Logger.instance;
-  }
-
-  log(message: string): void { ... }
+```kotlin
+// `object` is Kotlin's singleton: lazily initialized, thread-safe
+object Logger {
+    fun log(message: String) { /* ... */ }
 }
 ```
 
@@ -52,23 +42,23 @@ class Logger {
 
 **When to use:** Object creation logic is complex, or varies by type.
 
-```typescript
+```kotlin
 interface Notification {
-  send(message: string): void;
+    fun send(message: String)
 }
 
-class EmailNotification implements Notification { ... }
-class SMSNotification implements Notification { ... }
-class PushNotification implements Notification { ... }
+class EmailNotification : Notification { /* ... */ }
+class SMSNotification : Notification { /* ... */ }
+class PushNotification : Notification { /* ... */ }
+
+enum class NotificationType { EMAIL, SMS, PUSH }
 
 class NotificationFactory {
-  create(type: 'email' | 'sms' | 'push'): Notification {
-    switch (type) {
-      case 'email': return new EmailNotification();
-      case 'sms': return new SMSNotification();
-      case 'push': return new PushNotification();
+    fun create(type: NotificationType): Notification = when (type) {
+        NotificationType.EMAIL -> EmailNotification()
+        NotificationType.SMS -> SMSNotification()
+        NotificationType.PUSH -> PushNotification()
     }
-  }
 }
 ```
 
@@ -78,40 +68,33 @@ class NotificationFactory {
 
 **When to use:** Objects with many optional parameters, test data creation.
 
-```typescript
+```kotlin
 class UserBuilder {
-  private user: Partial<User> = {};
+    private var name: String? = null
+    private var email: String? = null
+    private var age: Int? = null
 
-  withName(name: string): UserBuilder {
-    this.user.name = name;
-    return this;
-  }
+    fun withName(name: String) = apply { this.name = name }
 
-  withEmail(email: string): UserBuilder {
-    this.user.email = email;
-    return this;
-  }
+    fun withEmail(email: String) = apply { this.email = email }
 
-  withAge(age: number): UserBuilder {
-    this.user.age = age;
-    return this;
-  }
+    fun withAge(age: Int) = apply { this.age = age }
 
-  build(): User {
-    return new User(
-      this.user.name!,
-      this.user.email!,
-      this.user.age
-    );
-  }
+    fun build(): User = User(
+        name = requireNotNull(name) { "name is required" },
+        email = requireNotNull(email) { "email is required" },
+        age = age,
+    )
 }
 
 // Usage
-const user = new UserBuilder()
-  .withName('Alice')
-  .withEmail('alice@example.com')
-  .build();
+val user = UserBuilder()
+    .withName("Alice")
+    .withEmail("alice@example.com")
+    .build()
 ```
+
+> In Kotlin, default + named arguments (`User(name = "Alice")`) or an `apply { }` block often remove the need for a builder. Reach for a builder when construction is multi-step, needs validation, or builds test data.
 
 ### Prototype
 
@@ -119,27 +102,23 @@ const user = new UserBuilder()
 
 **When to use:** Object creation is expensive, or you need copies with slight variations.
 
-```typescript
-interface Prototype {
-  clone(): Prototype;
+```kotlin
+// Every data class has copy() - Kotlin's built-in (shallow) prototype
+data class Document(
+    val title: String,
+    val content: String,
+    val metadata: Metadata,
+) {
+    // copy() is shallow; copy nested mutable objects yourself for a deep clone
+    fun deepCopy(): Document = copy(metadata = metadata.copy())
 }
 
-class Document implements Prototype {
-  constructor(
-    public title: string,
-    public content: string,
-    public metadata: Metadata
-  ) {}
-
-  clone(): Document {
-    return new Document(
-      this.title,
-      this.content,
-      { ...this.metadata }
-    );
-  }
-}
+// Usage - a copy with a slight variation
+val draft = Document("Spec", "Draft", Metadata(author = "Ada"))
+val revised = draft.copy(title = "Spec v2")
 ```
+
+> Kotlin's `data class.copy()` makes a hand-rolled Prototype unnecessary. Prefer it (and `apply { }` for variations) over `clone()` methods, which also collide with `java.lang.Object.clone()` on the JVM.
 
 ---
 
@@ -151,26 +130,23 @@ class Document implements Prototype {
 
 **When to use:** Integrating third-party libraries, legacy code.
 
-```typescript
+```kotlin
 // Third-party library with different interface
 class OldPaymentAPI {
-  makePayment(cents: number): boolean { ... }
+    fun makePayment(cents: Long): Boolean { /* ... */ }
 }
 
 // Our interface
 interface PaymentGateway {
-  charge(amount: Money): ChargeResult;
+    fun charge(amount: Money): ChargeResult
 }
 
 // Adapter
-class OldPaymentAdapter implements PaymentGateway {
-  constructor(private oldAPI: OldPaymentAPI) {}
-
-  charge(amount: Money): ChargeResult {
-    const cents = amount.toCents();
-    const success = this.oldAPI.makePayment(cents);
-    return success ? ChargeResult.success() : ChargeResult.failed();
-  }
+class OldPaymentAdapter(private val oldAPI: OldPaymentAPI) : PaymentGateway {
+    override fun charge(amount: Money): ChargeResult {
+        val success = oldAPI.makePayment(amount.toCents())
+        return if (success) ChargeResult.success() else ChargeResult.failed()
+    }
 }
 ```
 
@@ -180,43 +156,39 @@ class OldPaymentAdapter implements PaymentGateway {
 
 **When to use:** Adding features without modifying existing code.
 
-```typescript
+```kotlin
 interface Notifier {
-  send(message: string): void;
+    fun send(message: String)
 }
 
-class EmailNotifier implements Notifier {
-  send(message: string): void {
-    console.log(`Email: ${message}`);
-  }
+class EmailNotifier : Notifier {
+    override fun send(message: String) {
+        println("Email: $message")
+    }
 }
 
-// Decorators
-class SMSDecorator implements Notifier {
-  constructor(private wrapped: Notifier) {}
-
-  send(message: string): void {
-    this.wrapped.send(message);
-    console.log(`SMS: ${message}`);
-  }
+// Decorators - interface delegation (`by`) forwards everything we don't override
+class SMSDecorator(private val wrapped: Notifier) : Notifier by wrapped {
+    override fun send(message: String) {
+        wrapped.send(message)
+        println("SMS: $message")
+    }
 }
 
-class SlackDecorator implements Notifier {
-  constructor(private wrapped: Notifier) {}
-
-  send(message: string): void {
-    this.wrapped.send(message);
-    console.log(`Slack: ${message}`);
-  }
+class SlackDecorator(private val wrapped: Notifier) : Notifier by wrapped {
+    override fun send(message: String) {
+        wrapped.send(message)
+        println("Slack: $message")
+    }
 }
 
 // Usage - compose behaviors
-const notifier = new SlackDecorator(
-  new SMSDecorator(
-    new EmailNotifier()
-  )
-);
-notifier.send('Alert!'); // Sends to all three
+val notifier = SlackDecorator(
+    SMSDecorator(
+        EmailNotifier()
+    )
+)
+notifier.send("Alert!") // Sends to all three
 ```
 
 ### Proxy
@@ -225,33 +197,28 @@ notifier.send('Alert!'); // Sends to all three
 
 **When to use:** Lazy loading, access control, logging, caching.
 
-```typescript
+```kotlin
 interface Image {
-  display(): void;
+    fun display()
 }
 
-class RealImage implements Image {
-  constructor(private filename: string) {
-    this.loadFromDisk(); // Expensive
-  }
-
-  private loadFromDisk(): void { ... }
-
-  display(): void { ... }
-}
-
-// Lazy loading proxy
-class ImageProxy implements Image {
-  private realImage: RealImage | null = null;
-
-  constructor(private filename: string) {}
-
-  display(): void {
-    if (!this.realImage) {
-      this.realImage = new RealImage(this.filename);
+class RealImage(private val filename: String) : Image {
+    init {
+        loadFromDisk() // Expensive
     }
-    this.realImage.display();
-  }
+
+    private fun loadFromDisk() { /* ... */ }
+
+    override fun display() { /* ... */ }
+}
+
+// Lazy loading proxy - `by lazy` defers creation until first access
+class ImageProxy(private val filename: String) : Image {
+    private val realImage: RealImage by lazy { RealImage(filename) }
+
+    override fun display() {
+        realImage.display()
+    }
 }
 ```
 
@@ -261,44 +228,34 @@ class ImageProxy implements Image {
 
 **When to use:** Tree structures, hierarchies (files/folders, UI components).
 
-```typescript
+```kotlin
 interface Component {
-  getPrice(): number;
+    val price: Double
 }
 
-class Product implements Component {
-  constructor(private price: number) {}
+class Product(override val price: Double) : Component
 
-  getPrice(): number {
-    return this.price;
-  }
-}
+class Box : Component {
+    private val children = mutableListOf<Component>()
 
-class Box implements Component {
-  private children: Component[] = [];
+    fun add(component: Component) {
+        children += component
+    }
 
-  add(component: Component): void {
-    this.children.push(component);
-  }
-
-  getPrice(): number {
-    return this.children.reduce(
-      (sum, child) => sum + child.getPrice(),
-      0
-    );
-  }
+    override val price: Double
+        get() = children.sumOf { it.price }
 }
 
 // Usage
-const smallBox = new Box();
-smallBox.add(new Product(10));
-smallBox.add(new Product(20));
+val smallBox = Box()
+smallBox.add(Product(10.0))
+smallBox.add(Product(20.0))
 
-const bigBox = new Box();
-bigBox.add(smallBox);
-bigBox.add(new Product(50));
+val bigBox = Box()
+bigBox.add(smallBox)
+bigBox.add(Product(50.0))
 
-console.log(bigBox.getPrice()); // 80
+println(bigBox.price) // 80.0
 ```
 
 ---
@@ -311,36 +268,28 @@ console.log(bigBox.getPrice()); // 80
 
 **When to use:** Multiple ways to do something, switchable at runtime.
 
-```typescript
+```kotlin
 interface PricingStrategy {
-  calculate(basePrice: number): number;
+    fun calculate(basePrice: Double): Double
 }
 
-class RegularPricing implements PricingStrategy {
-  calculate(basePrice: number): number {
-    return basePrice;
-  }
+class RegularPricing : PricingStrategy {
+    override fun calculate(basePrice: Double): Double = basePrice
 }
 
-class PremiumDiscount implements PricingStrategy {
-  calculate(basePrice: number): number {
-    return basePrice * 0.8; // 20% off
-  }
+class PremiumDiscount : PricingStrategy {
+    override fun calculate(basePrice: Double): Double = basePrice * 0.8 // 20% off
 }
 
-class BlackFriday implements PricingStrategy {
-  calculate(basePrice: number): number {
-    return basePrice * 0.5; // 50% off
-  }
+class BlackFriday : PricingStrategy {
+    override fun calculate(basePrice: Double): Double = basePrice * 0.5 // 50% off
 }
 
-class ShoppingCart {
-  constructor(private pricing: PricingStrategy) {}
-
-  calculateTotal(items: Item[]): number {
-    const base = items.reduce((sum, i) => sum + i.price, 0);
-    return this.pricing.calculate(base);
-  }
+class ShoppingCart(private val pricing: PricingStrategy) {
+    fun calculateTotal(items: List<Item>): Double {
+        val base = items.sumOf { it.price }
+        return pricing.calculate(base)
+    }
 }
 ```
 
@@ -350,43 +299,51 @@ class ShoppingCart {
 
 **When to use:** Event systems, pub/sub, reactive updates.
 
-```typescript
+```kotlin
 interface Observer {
-  update(event: Event): void;
+    fun update(event: OrderEvent)
 }
 
 class EventEmitter {
-  private observers: Observer[] = [];
+    private val observers = mutableListOf<Observer>()
 
-  subscribe(observer: Observer): void {
-    this.observers.push(observer);
-  }
+    fun subscribe(observer: Observer) {
+        observers += observer
+    }
 
-  unsubscribe(observer: Observer): void {
-    this.observers = this.observers.filter(o => o !== observer);
-  }
+    fun unsubscribe(observer: Observer) {
+        observers -= observer
+    }
 
-  notify(event: Event): void {
-    this.observers.forEach(o => o.update(event));
-  }
+    fun emit(event: OrderEvent) {
+        observers.forEach { it.update(event) }
+    }
+}
+
+sealed interface OrderEvent {
+    data class OrderPlaced(val order: Order) : OrderEvent
 }
 
 // Usage
-class OrderService extends EventEmitter {
-  placeOrder(order: Order): void {
-    // Process order...
-    this.notify({ type: 'ORDER_PLACED', order });
-  }
+class OrderService : EventEmitter() {
+    fun placeOrder(order: Order) {
+        // Process order...
+        emit(OrderEvent.OrderPlaced(order))
+    }
 }
 
-class EmailService implements Observer {
-  update(event: Event): void {
-    if (event.type === 'ORDER_PLACED') {
-      this.sendConfirmation(event.order);
+class EmailService : Observer {
+    override fun update(event: OrderEvent) {
+        when (event) {
+            is OrderEvent.OrderPlaced -> sendConfirmation(event.order)
+        }
     }
-  }
+
+    private fun sendConfirmation(order: Order) { /* ... */ }
 }
 ```
+
+> In production Kotlin, a `MutableSharedFlow` (exposed as `SharedFlow`) is the idiomatic, coroutine-friendly observer.
 
 ### Template Method
 
@@ -394,43 +351,40 @@ class EmailService implements Observer {
 
 **When to use:** Common algorithm with varying steps.
 
-```typescript
+```kotlin
 abstract class DataExporter {
-  // Template method - defines the algorithm
-  export(data: Data[]): void {
-    this.validate(data);
-    const formatted = this.format(data);
-    this.write(formatted);
-    this.notify();
-  }
+    // Template method - defines the algorithm
+    fun export(data: List<Data>) {
+        validate(data)
+        val formatted = format(data)
+        write(formatted)
+        notifyCompletion()
+    }
 
-  // Common steps
-  private validate(data: Data[]): void { ... }
-  private notify(): void { ... }
+    // Common steps
+    private fun validate(data: List<Data>) { /* ... */ }
+    private fun notifyCompletion() { /* ... */ }
 
-  // Steps to override
-  protected abstract format(data: Data[]): string;
-  protected abstract write(content: string): void;
+    // Steps to override
+    protected abstract fun format(data: List<Data>): String
+    protected abstract fun write(content: String)
 }
 
-class CSVExporter extends DataExporter {
-  protected format(data: Data[]): string {
-    return data.map(d => d.toCSV()).join('\n');
-  }
+class CSVExporter : DataExporter() {
+    override fun format(data: List<Data>): String =
+        data.joinToString("\n") { it.toCSV() }
 
-  protected write(content: string): void {
-    fs.writeFileSync('export.csv', content);
-  }
+    override fun write(content: String) {
+        File("export.csv").writeText(content)
+    }
 }
 
-class JSONExporter extends DataExporter {
-  protected format(data: Data[]): string {
-    return JSON.stringify(data);
-  }
+class JSONExporter : DataExporter() {
+    override fun format(data: List<Data>): String = TODO("Use kotlinx.serialization")
 
-  protected write(content: string): void {
-    fs.writeFileSync('export.json', content);
-  }
+    override fun write(content: String) {
+        File("export.json").writeText(content)
+    }
 }
 ```
 
@@ -440,39 +394,36 @@ class JSONExporter extends DataExporter {
 
 **When to use:** Undo/redo, queuing, logging actions.
 
-```typescript
+```kotlin
 interface Command {
-  execute(): void;
-  undo(): void;
+    fun execute()
+    fun undo()
 }
 
-class AddItemCommand implements Command {
-  constructor(
-    private cart: Cart,
-    private item: Item
-  ) {}
+class AddItemCommand(
+    private val cart: Cart,
+    private val item: Item,
+) : Command {
+    override fun execute() {
+        cart.add(item)
+    }
 
-  execute(): void {
-    this.cart.add(this.item);
-  }
-
-  undo(): void {
-    this.cart.remove(this.item);
-  }
+    override fun undo() {
+        cart.remove(item)
+    }
 }
 
 class CommandHistory {
-  private history: Command[] = [];
+    private val history = mutableListOf<Command>()
 
-  execute(command: Command): void {
-    command.execute();
-    this.history.push(command);
-  }
+    fun execute(command: Command) {
+        command.execute()
+        history += command
+    }
 
-  undo(): void {
-    const command = this.history.pop();
-    command?.undo();
-  }
+    fun undo() {
+        history.removeLastOrNull()?.undo()
+    }
 }
 ```
 
